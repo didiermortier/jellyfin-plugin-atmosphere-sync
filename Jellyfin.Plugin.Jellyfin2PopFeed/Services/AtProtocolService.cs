@@ -55,14 +55,29 @@ public class AtProtocolService : IAtProtocolService
     {
         if (string.IsNullOrEmpty(config.AtProtocolAccessToken)) return false;
         var url = $"https://{config.AtProtocolPdsHost}/xrpc/com.atproto.server.getSession";
-        try
+
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AtProtocolAccessToken);
-            var resp = await _httpClient.SendAsync(req);
-            return resp.IsSuccessStatusCode;
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AtProtocolAccessToken);
+                var resp = await _httpClient.SendAsync(req);
+                if (resp.IsSuccessStatusCode) return true;
+
+                // The access token lives about 2 hours. An expired one is not a dead login: refresh and retry once.
+                var body = await resp.Content.ReadAsStringAsync();
+                if (attempt == 0 && body.Contains("ExpiredToken") && await TryRefreshTokenAsync(config))
+                    continue;
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Connection test failed");
+                return false;
+            }
         }
-        catch { return false; }
+        return false;
     }
 
     // ======================== LIST DISCOVERY ========================
@@ -340,18 +355,18 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
             if (!record.TryGetProperty("value", out var value)) return false;
 
             // Only watched_movies items count
-            if (!value.TryGetProperty("listType", out var lt) || lt.GetString() != "watched_movies")
+            if (!value.TryGetProperty("listType", out var lt) || ReadString(lt) != "watched_movies")
                 return false;
 
             if (!string.IsNullOrEmpty(tmdbId))
             {
                 return value.TryGetProperty("identifiers", out var ids) &&
                        ids.TryGetProperty("tmdbId", out var tid) &&
-                       string.Equals(tid.GetString(), tmdbId, StringComparison.OrdinalIgnoreCase);
+                       string.Equals(ReadString(tid), tmdbId, StringComparison.OrdinalIgnoreCase);
             }
 
             return value.TryGetProperty("title", out var tp) &&
-                   (tp.GetString() ?? "").Contains(movieTitle, StringComparison.OrdinalIgnoreCase);
+                   (ReadString(tp) ?? "").Contains(movieTitle, StringComparison.OrdinalIgnoreCase);
         });
 
         if (match != null)
@@ -370,11 +385,11 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
         var (_, match) = await FindRecordAsync(config, ListItemCollection, record =>
         {
             if (!record.TryGetProperty("value", out var value)) return false;
-            if (!value.TryGetProperty("listUri", out var lu) || lu.GetString() != listUri) return false;
+            if (!value.TryGetProperty("listUri", out var lu) || ReadString(lu) != listUri) return false;
 
             return value.TryGetProperty("identifiers", out var ids) &&
                    ids.TryGetProperty("tmdbId", out var tid) &&
-                   string.Equals(tid.GetString(), tmdbId, StringComparison.OrdinalIgnoreCase);
+                   string.Equals(ReadString(tid), tmdbId, StringComparison.OrdinalIgnoreCase);
         });
 
         if (match == null) return null;
@@ -608,6 +623,17 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
     private const int MaxListRecordsPages = 100; // 10,000 records, a safety stop
 
     /// <summary>
+    /// Reads a JSON value as text. Other tools write ids such as tmdbId as a JSON number,
+    /// and GetString() throws on a number, so accept strings and numbers and ignore the rest.
+    /// </summary>
+    private static string? ReadString(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString(),
+        JsonValueKind.Number => element.GetRawText(),
+        _ => null
+    };
+
+    /// <summary>
     /// Fetches one page of com.atproto.repo.listRecords, with the two-attempt ExpiredToken refresh loop.
     /// Returns null if the request failed.
     /// </summary>
@@ -677,8 +703,8 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
             cursor = next;
         }
 
-        _logger.LogWarning("Stopped paging {Coll} after {Pages} pages", collection, MaxListRecordsPages);
-        return (true, null);
+        _logger.LogWarning("Stopped paging {Coll} after {Pages} pages without a match. The answer is unknown, not 'absent'", collection, MaxListRecordsPages);
+        return (false, null);
     }
 
     /// <summary>

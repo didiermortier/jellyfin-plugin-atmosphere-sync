@@ -1,7 +1,7 @@
 ---
 name: "Jellyfin2PopFeed"
 guid: "5f3e8a1c-2b7d-4e9f-a6c3-d1e4f8a2b9c5"
-version: "1.2.1.0"
+version: "1.2.2.0"
 targetAbi: "10.11.0.0"
 framework: "net9.0"
 owner: "didiermortier"
@@ -14,5 +14,6 @@ category: "General"
 artifacts:
   - "Jellyfin.Plugin.Jellyfin2PopFeed.dll"
 changelog: >
-  v1.2.1 - Dedup and list discovery now page through all records. See
-  manifest.json for the full changelog.
+  v1.2.2 - Settings routes are admin-only, ids stored as numbers no longer break
+  duplicate checks, Test Connection refreshes an expired token. See manifest.json
+  for the full changelog.
