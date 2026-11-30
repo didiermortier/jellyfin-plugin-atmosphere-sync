@@ -57,6 +57,7 @@ const PopFeedConfig = {
                 PopFeedConfig.showMessage(page, 'Connection is working!', 'success');
                 PopFeedConfig.showConnected(page, result.handle, result.pdsHost);
             } else {
+                PopFeedConfig.showDisconnected(page);
                 PopFeedConfig.showMessage(page, 'Not connected. Please authenticate first.', 'warning');
             }
         }).catch(function () {

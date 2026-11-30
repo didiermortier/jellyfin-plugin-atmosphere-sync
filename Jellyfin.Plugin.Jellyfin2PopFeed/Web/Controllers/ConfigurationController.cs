@@ -1,12 +1,13 @@
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Jellyfin2PopFeed.Services;
+using MediaBrowser.Common.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Jellyfin.Plugin.Jellyfin2PopFeed.Web.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = Policies.RequiresElevation)]
 [Route("Jellyfin2PopFeed/[controller]")]
 public class PopFeedController : ControllerBase
 {
