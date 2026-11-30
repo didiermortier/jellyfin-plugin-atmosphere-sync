@@ -325,7 +325,10 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
             ["title"] = movieTitle,
             ["listUri"] = config.WatchedMoviesListUri,
             ["listType"] = "watched_movies",
-            ["addedAt"] = now
+            ["addedAt"] = now,
+            // The PopFeed app writes completedAt for every watched title, and its Activity feed
+            // only shows "marked as watched" for records that have it.
+            ["completedAt"] = now
         };
         if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = releaseDate;
         if (genres != null && genres.Count > 0) item["genres"] = genres;
@@ -439,6 +442,8 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
             ["listType"] = listType,
             ["addedAt"] = now
         };
+        // A finished show (watched list) gets completedAt like the app writes it. Currently watching does not.
+        if (listType == "watched_tv_shows") item["completedAt"] = now;
         if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = releaseDate;
         if (genres != null && genres.Count > 0) item["genres"] = genres;
         if (!string.IsNullOrEmpty(mainCredit)) item["mainCredit"] = mainCredit;
