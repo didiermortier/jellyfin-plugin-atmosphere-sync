@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin2popfeed-plugin/main/Jellyfin.Plugin.Jellyfin2PopFeed/thumb.png",
         "versions": [
             {
+                "version": "1.2.1.0",
+                "changelog": "Fixed duplicate check and list discovery reading only the newest 100 records (20 lists): they now page through everything, so an older entry is no longer missed. List discovery keeps the lists it found, including watchlists, when another list is missing. Settings saves the TV auto-log flag. Disconnect also clears the stored password and cached list addresses.",
+                "targetAbi": "10.11.0.0",
+                "sourceUrl": "https://github.com/didiermortier/jellyfin2popfeed-plugin/releases/download/v1.2.1/Jellyfin.Plugin.Jellyfin2PopFeed.zip",
+                "checksum": "8b857a03fe6e141b6994df7c8ceba35c",
+                "timestamp": "2026-11-30T20:24:42Z"
+            },
+            {
                 "version": "1.2.0.6",
                 "changelog": "TV series support: Currently Watching -> Watched on season completion (TMDb-aware, unaired-episode guard). Movie & TV show watchlists with auto-removal on watch. All 5 PopFeed lists discovered on auth with a persistent status panel in settings. Poster blob upload to the PDS. Fixed addedAt timestamp format and the stale 95% threshold text. Fixed missing token-refresh retry in blob upload and list-item delete. Beta channel retired; this graduates everything validated over 10+ days on v1.2.0-beta1 through beta8.",
                 "targetAbi": "10.11.0.0",
