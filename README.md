@@ -123,6 +123,7 @@ This plugin writes to the `social.popfeed.feed.listItem` collection. For more de
 
 | Version | Changes |
 |---------|---------|
+| 1.2.3 | Watched movies and finished shows now carry `completedAt`, the way the PopFeed app writes them. Your watches should now show as "marked as watched" in PopFeed Activity. |
 | 1.2.2 | Plugin settings routes now need an admin account. Duplicate checks accept ids stored as JSON numbers (a record from another tool no longer stops a post). Test Connection refreshes an expired token instead of reporting a false failure. |
 | 1.2.1 | Dedup and list discovery read every page of records, not only the newest 100. Partial list discovery keeps what it found. Settings saves the TV auto-log flag. Disconnect clears the password and cached lists. |
 | 1.2.0 | TV show support, movie & show watchlists, 5-list discovery with status panel, poster blob upload. |
