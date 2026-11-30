@@ -1,7 +1,7 @@
 ---
 name: "Jellyfin2PopFeed"
 guid: "5f3e8a1c-2b7d-4e9f-a6c3-d1e4f8a2b9c5"
-version: "1.2.0.6"
+version: "1.2.1.0"
 targetAbi: "10.11.0.0"
 framework: "net9.0"
 owner: "didiermortier"
@@ -14,5 +14,5 @@ category: "General"
 artifacts:
   - "Jellyfin.Plugin.Jellyfin2PopFeed.dll"
 changelog: >
-  v1.2.0 - TV series, movie and show watchlists, 5-list discovery, poster blob
-  upload to the PDS. See manifest.json for the full changelog.
+  v1.2.1 - Dedup and list discovery now page through all records. See
+  manifest.json for the full changelog.

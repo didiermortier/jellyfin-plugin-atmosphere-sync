@@ -71,34 +71,22 @@ public class AtProtocolService : IAtProtocolService
     {
         if (string.IsNullOrEmpty(config.AtProtocolAccessToken)) return null;
 
-        var url = $"https://{config.AtProtocolPdsHost}/xrpc/com.atproto.repo.listRecords" +
-                  $"?repo={config.AtProtocolDid}&collection=social.popfeed.feed.list&limit=20";
+        var lists = await ListAllRecordsAsync(config, ListCollection);
+        if (lists == null) return null;
 
-        try
+        foreach (var record in lists)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AtProtocolAccessToken);
-            var resp = await _httpClient.SendAsync(req);
-            if (!resp.IsSuccessStatusCode) return null;
-
-            var json = await JsonSerializer.DeserializeAsync<JsonElement>(await resp.Content.ReadAsStreamAsync());
-            if (!json.TryGetProperty("records", out var records)) return null;
-
-            foreach (var record in records.EnumerateArray())
+            if (!record.TryGetProperty("value", out var value)) continue;
+            if (value.TryGetProperty("listType", out var listType) && listType.GetString() == "watched_movies")
             {
-                if (!record.TryGetProperty("value", out var value)) continue;
-                if (value.TryGetProperty("listType", out var listType) && listType.GetString() == "watched_movies")
+                var uri = record.TryGetProperty("uri", out var u) ? u.GetString() : null;
+                if (uri != null)
                 {
-                    var uri = record.TryGetProperty("uri", out var u) ? u.GetString() : null;
-                    if (uri != null)
-                    {
-                        _logger.LogInformation("Discovered Watched Movies list: {Uri}", uri);
-                        return uri;
-                    }
+                    _logger.LogInformation("Discovered Watched Movies list: {Uri}", uri);
+                    return uri;
                 }
             }
         }
-        catch (Exception ex) { _logger.LogError(ex, "Error discovering watched movies list"); }
         return null;
     }
 
@@ -106,61 +94,52 @@ public class AtProtocolService : IAtProtocolService
     {
         if (string.IsNullOrEmpty(config.AtProtocolAccessToken)) return null;
 
-        var url = $"https://{config.AtProtocolPdsHost}/xrpc/com.atproto.repo.listRecords" +
-                  $"?repo={config.AtProtocolDid}&collection=social.popfeed.feed.list&limit=20";
+        var lists = await ListAllRecordsAsync(config, ListCollection);
+        if (lists == null) return null;
 
         var result = new TvShowListDiscoveryResult();
 
-        try
+        foreach (var record in lists)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AtProtocolAccessToken);
-            var resp = await _httpClient.SendAsync(req);
-            if (!resp.IsSuccessStatusCode) return null;
+            if (!record.TryGetProperty("value", out var value)) continue;
+            if (!value.TryGetProperty("listType", out var listType)) continue;
+            var type = listType.GetString();
+            var uri = record.TryGetProperty("uri", out var u) ? u.GetString() : null;
+            if (uri == null) continue;
 
-            var json = await JsonSerializer.DeserializeAsync<JsonElement>(await resp.Content.ReadAsStreamAsync());
-            if (!json.TryGetProperty("records", out var records)) return null;
-
-            foreach (var record in records.EnumerateArray())
+            switch (type)
             {
-                if (!record.TryGetProperty("value", out var value)) continue;
-                if (!value.TryGetProperty("listType", out var listType)) continue;
-                var type = listType.GetString();
-                var uri = record.TryGetProperty("uri", out var u) ? u.GetString() : null;
-                if (uri == null) continue;
-
-                switch (type)
-                {
-                    case "currently_watching_tv_shows":
-                        result.CurrentlyWatchingListUri = uri;
-                        _logger.LogInformation("Discovered Currently Watching Shows list: {Uri}", uri);
-                        break;
-                    case "watched_tv_shows":
-                        result.WatchedShowsListUri = uri;
-                        _logger.LogInformation("Discovered Watched Shows list: {Uri}", uri);
-                        break;
-                    case "movie_watchlist":
-                        result.MovieWatchlistUri = uri;
-                        _logger.LogInformation("Discovered Movie Watchlist: {Uri}", uri);
-                        break;
-                    case "tv_show_watchlist":
-                        result.TvShowWatchlistUri = uri;
-                        _logger.LogInformation("Discovered Show Watchlist: {Uri}", uri);
-                        break;
-                }
+                case "currently_watching_tv_shows":
+                    result.CurrentlyWatchingListUri = uri;
+                    _logger.LogInformation("Discovered Currently Watching Shows list: {Uri}", uri);
+                    break;
+                case "watched_tv_shows":
+                    result.WatchedShowsListUri = uri;
+                    _logger.LogInformation("Discovered Watched Shows list: {Uri}", uri);
+                    break;
+                case "movie_watchlist":
+                    result.MovieWatchlistUri = uri;
+                    _logger.LogInformation("Discovered Movie Watchlist: {Uri}", uri);
+                    break;
+                case "tv_show_watchlist":
+                    result.TvShowWatchlistUri = uri;
+                    _logger.LogInformation("Discovered Show Watchlist: {Uri}", uri);
+                    break;
             }
-
-            if (result.CurrentlyWatchingListUri != null && result.WatchedShowsListUri != null)
-                return result;
         }
-        catch (Exception ex) { _logger.LogError(ex, "Error discovering TV show lists"); }
 
-        _logger.LogWarning("Could not discover all TV-related lists. Found: currentlyWatching={CW}, watched={W}, movieWatchlist={MW}, tvWatchlist={TW}",
-            result.CurrentlyWatchingListUri ?? "null",
-            result.WatchedShowsListUri ?? "null",
-            result.MovieWatchlistUri ?? "null",
-            result.TvShowWatchlistUri ?? "null");
-        return null;
+        if (result.CurrentlyWatchingListUri == null || result.WatchedShowsListUri == null ||
+            result.MovieWatchlistUri == null || result.TvShowWatchlistUri == null)
+        {
+            _logger.LogWarning("Could not discover all TV-related lists. Found: currentlyWatching={CW}, watched={W}, movieWatchlist={MW}, tvWatchlist={TW}",
+                result.CurrentlyWatchingListUri ?? "null",
+                result.WatchedShowsListUri ?? "null",
+                result.MovieWatchlistUri ?? "null",
+                result.TvShowWatchlistUri ?? "null");
+        }
+
+        // Return whatever was found; callers keep the existing value for any list that is null.
+        return result;
     }
 
     // ======================== TMDB ========================
@@ -356,68 +335,29 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
     {
         if (string.IsNullOrEmpty(config.AtProtocolAccessToken)) return false;
 
-        var url = $"https://{config.AtProtocolPdsHost}/xrpc/com.atproto.repo.listRecords" +
-                  $"?repo={config.AtProtocolDid}&collection=social.popfeed.feed.listItem&limit=100";
-
-        for (int attempt = 0; attempt < 2; attempt++)
+        var (_, match) = await FindRecordAsync(config, ListItemCollection, record =>
         {
-            try
-            {
-                using var req = new HttpRequestMessage(HttpMethod.Get, url);
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AtProtocolAccessToken);
-                var resp = await _httpClient.SendAsync(req);
-                if (!resp.IsSuccessStatusCode)
-                {
-                    var body = await resp.Content.ReadAsStringAsync();
-                    if (body.Contains("ExpiredToken") && attempt == 0)
-                    {
-                        if (await TryRefreshTokenAsync(config))
-                            continue;
-                    }
-                    return false;
-                }
+            if (!record.TryGetProperty("value", out var value)) return false;
 
-                var json = await JsonSerializer.DeserializeAsync<JsonElement>(await resp.Content.ReadAsStreamAsync());
-                if (!json.TryGetProperty("records", out var records)) return false;
-
-                // Filter to only watched_movies listType
-                foreach (var record in records.EnumerateArray())
-                {
-                    if (!record.TryGetProperty("value", out var value)) continue;
-
-                    // Check listType is watched_movies
-                    if (!value.TryGetProperty("listType", out var lt) || lt.GetString() != "watched_movies")
-                        continue;
-
-                    if (!string.IsNullOrEmpty(tmdbId) &&
-                        value.TryGetProperty("identifiers", out var ids) &&
-                        ids.TryGetProperty("tmdbId", out var tid))
-                    {
-                        if (string.Equals(tid.GetString(), tmdbId, StringComparison.OrdinalIgnoreCase))
-                        {
-                            _logger.LogInformation("Movie {Title} already in Watched Movies, skipping", movieTitle);
-                            return true;
-                        }
-                    }
-
-                    if (string.IsNullOrEmpty(tmdbId) &&
-                        value.TryGetProperty("title", out var tp))
-                    {
-                        if ((tp.GetString() ?? "").Contains(movieTitle, StringComparison.OrdinalIgnoreCase))
-                            return true;
-                    }
-                }
+            // Only watched_movies items count
+            if (!value.TryGetProperty("listType", out var lt) || lt.GetString() != "watched_movies")
                 return false;
-            }
-            catch (Exception ex)
+
+            if (!string.IsNullOrEmpty(tmdbId))
             {
-                if (attempt == 0 && await TryRefreshTokenAsync(config))
-                    continue;
-                _logger.LogError(ex, "Error checking if movie in Watched Movies list");
-                return false;
+                return value.TryGetProperty("identifiers", out var ids) &&
+                       ids.TryGetProperty("tmdbId", out var tid) &&
+                       string.Equals(tid.GetString(), tmdbId, StringComparison.OrdinalIgnoreCase);
             }
-        }
-        return false;
+
+            return value.TryGetProperty("title", out var tp) &&
+                   (tp.GetString() ?? "").Contains(movieTitle, StringComparison.OrdinalIgnoreCase);
+        });
+
+        if (match != null)
+            _logger.LogInformation("Movie {Title} already in Watched Movies, skipping", movieTitle);
+
+        return match != null;
     }
 
     // ======================== TV SHOWS ========================
@@ -426,62 +366,24 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
     {
         if (string.IsNullOrEmpty(config.AtProtocolAccessToken)) return null;
 
-        // Extract rkey from the end of listUri to find items, but we search by tmdbId
-        var url = $"https://{config.AtProtocolPdsHost}/xrpc/com.atproto.repo.listRecords" +
-                  $"?repo={config.AtProtocolDid}&collection=social.popfeed.feed.listItem&limit=100";
-
-        for (int attempt = 0; attempt < 2; attempt++)
+        // Must match both listUri AND tmdbId
+        var (_, match) = await FindRecordAsync(config, ListItemCollection, record =>
         {
-            try
-            {
-                using var req = new HttpRequestMessage(HttpMethod.Get, url);
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AtProtocolAccessToken);
-                var resp = await _httpClient.SendAsync(req);
-                if (!resp.IsSuccessStatusCode)
-                {
-                    var body = await resp.Content.ReadAsStringAsync();
-                    if (body.Contains("ExpiredToken") && attempt == 0)
-                    {
-                        if (await TryRefreshTokenAsync(config))
-                            continue;
-                    }
-                    return null;
-                }
+            if (!record.TryGetProperty("value", out var value)) return false;
+            if (!value.TryGetProperty("listUri", out var lu) || lu.GetString() != listUri) return false;
 
-                var json = await JsonSerializer.DeserializeAsync<JsonElement>(await resp.Content.ReadAsStreamAsync());
-                if (!json.TryGetProperty("records", out var records)) return null;
+            return value.TryGetProperty("identifiers", out var ids) &&
+                   ids.TryGetProperty("tmdbId", out var tid) &&
+                   string.Equals(tid.GetString(), tmdbId, StringComparison.OrdinalIgnoreCase);
+        });
 
-                foreach (var record in records.EnumerateArray())
-                {
-                    if (!record.TryGetProperty("value", out var value)) continue;
+        if (match == null) return null;
 
-                    // Must match both listUri AND tmdbId
-                    if (!value.TryGetProperty("listUri", out var lu) || lu.GetString() != listUri)
-                        continue;
-
-                    if (value.TryGetProperty("identifiers", out var ids) &&
-                        ids.TryGetProperty("tmdbId", out var tid))
-                    {
-                        if (string.Equals(tid.GetString(), tmdbId, StringComparison.OrdinalIgnoreCase))
-                        {
-                            var uri = record.TryGetProperty("uri", out var u) ? u.GetString() : null;
-                            _logger.LogInformation("Found TV show {TmdbId} in list, record URI: {Uri}", tmdbId, uri);
-                            return uri; // Returns the record URI (which includes rkey) for deletion
-                        }
-                    }
-                }
-                return null;
-            }
-            catch (Exception ex)
-            {
-                if (attempt == 0 && await TryRefreshTokenAsync(config))
-                    continue;
-                _logger.LogError(ex, "Error finding TV show in list");
-                return null;
-            }
-        }
-        return null;
+        var uri = match.Value.TryGetProperty("uri", out var u) ? u.GetString() : null;
+        _logger.LogInformation("Found TV show {TmdbId} in list, record URI: {Uri}", tmdbId, uri);
+        return uri; // Record URI (includes rkey) for deletion
     }
+
     public async Task<string?> FindItemInListByTmdbIdAsync(PluginConfiguration config, string tmdbId, string listUri)
     {
         // Reuses the same logic as FindTvShowInListAsync
@@ -699,6 +601,109 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
     }
 
     // ======================== SHARED HELPERS ========================
+
+    private const string ListCollection = "social.popfeed.feed.list";
+    private const string ListItemCollection = "social.popfeed.feed.listItem";
+    private const int ListRecordsPageSize = 100;
+    private const int MaxListRecordsPages = 100; // 10,000 records, a safety stop
+
+    /// <summary>
+    /// Fetches one page of com.atproto.repo.listRecords, with the two-attempt ExpiredToken refresh loop.
+    /// Returns null if the request failed.
+    /// </summary>
+    private async Task<JsonElement?> FetchRecordsPageAsync(PluginConfiguration config, string collection, string? cursor)
+    {
+        var url = $"https://{config.AtProtocolPdsHost}/xrpc/com.atproto.repo.listRecords" +
+                  $"?repo={Uri.EscapeDataString(config.AtProtocolDid)}&collection={collection}&limit={ListRecordsPageSize}";
+        if (!string.IsNullOrEmpty(cursor))
+            url += $"&cursor={Uri.EscapeDataString(cursor)}";
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.AtProtocolAccessToken);
+                var resp = await _httpClient.SendAsync(req);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    var body = await resp.Content.ReadAsStringAsync();
+                    if (body.Contains("ExpiredToken") && attempt == 0)
+                    {
+                        if (await TryRefreshTokenAsync(config))
+                            continue;
+                    }
+
+                    _logger.LogWarning("listRecords for {Coll} failed. Status: {Code}, Body: {Body}", collection, resp.StatusCode, body);
+                    return null;
+                }
+
+                return await JsonSerializer.DeserializeAsync<JsonElement>(await resp.Content.ReadAsStreamAsync());
+            }
+            catch (Exception ex)
+            {
+                if (attempt == 0 && await TryRefreshTokenAsync(config))
+                    continue;
+                _logger.LogError(ex, "Error listing records in {Coll}", collection);
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Pages through a whole collection and returns the first record the predicate accepts.
+    /// Completed is false if a page failed before a match was found (the answer is unknown, not "absent").
+    /// </summary>
+    private async Task<(bool Completed, JsonElement? Match)> FindRecordAsync(
+        PluginConfiguration config, string collection, Func<JsonElement, bool> isMatch)
+    {
+        string? cursor = null;
+        for (int page = 0; page < MaxListRecordsPages; page++)
+        {
+            var json = await FetchRecordsPageAsync(config, collection, cursor);
+            if (json == null) return (false, null);
+
+            if (json.Value.TryGetProperty("records", out var records))
+            {
+                foreach (var record in records.EnumerateArray())
+                {
+                    if (isMatch(record)) return (true, record);
+                }
+            }
+
+            var next = json.Value.TryGetProperty("cursor", out var c) ? c.GetString() : null;
+            if (string.IsNullOrEmpty(next) || next == cursor) return (true, null);
+            cursor = next;
+        }
+
+        _logger.LogWarning("Stopped paging {Coll} after {Pages} pages", collection, MaxListRecordsPages);
+        return (true, null);
+    }
+
+    /// <summary>
+    /// Pages through a whole collection and returns every record. Returns null if the first page failed.
+    /// </summary>
+    private async Task<List<JsonElement>?> ListAllRecordsAsync(PluginConfiguration config, string collection)
+    {
+        var all = new List<JsonElement>();
+        string? cursor = null;
+        for (int page = 0; page < MaxListRecordsPages; page++)
+        {
+            var json = await FetchRecordsPageAsync(config, collection, cursor);
+            if (json == null) return page == 0 ? null : all;
+
+            if (json.Value.TryGetProperty("records", out var records))
+                all.AddRange(records.EnumerateArray());
+
+            var next = json.Value.TryGetProperty("cursor", out var c) ? c.GetString() : null;
+            if (string.IsNullOrEmpty(next) || next == cursor) return all;
+            cursor = next;
+        }
+
+        _logger.LogWarning("Stopped paging {Coll} after {Pages} pages", collection, MaxListRecordsPages);
+        return all;
+    }
 
     private async Task<bool> PostRecordAsync(PluginConfiguration config, string collection, Dictionary<string, object> record)
     {

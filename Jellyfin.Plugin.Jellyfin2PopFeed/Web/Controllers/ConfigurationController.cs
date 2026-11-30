@@ -117,7 +117,10 @@ public class PopFeedController : ControllerBase
             cfg.AtProtocolPdsHost = request.PdsHost;
         if (!string.IsNullOrEmpty(request.TmdbApiKey))
             cfg.TmdbApiKey = request.TmdbApiKey;
-        cfg.AutoPostMovies = request.AutoPostMovies;
+        if (request.AutoPostMovies.HasValue)
+            cfg.AutoPostMovies = request.AutoPostMovies.Value;
+        if (request.AutoPostTvShows.HasValue)
+            cfg.AutoPostTvShows = request.AutoPostTvShows.Value;
 
         Plugin.Instance!.UpdateConfiguration(cfg);
 
@@ -154,7 +157,8 @@ public class PopFeedController : ControllerBase
                 cfg.TvShowWatchlistUri = tvLists.TvShowWatchlistUri ?? cfg.TvShowWatchlistUri;
             }
             Plugin.Instance!.UpdateConfiguration(cfg);
-            return Ok(new { found = true, listUri, tvListsFound = tvLists != null });
+            var tvListsFound = tvLists?.CurrentlyWatchingListUri != null && tvLists.WatchedShowsListUri != null;
+            return Ok(new { found = true, listUri, tvListsFound });
         }
         return Ok(new { found = false });
     }
@@ -166,6 +170,13 @@ public class PopFeedController : ControllerBase
         cfg.AtProtocolAccessToken = string.Empty;
         cfg.AtProtocolRefreshToken = string.Empty;
         cfg.AtProtocolDid = string.Empty;
+        // Handle and PDS host stay for easy re-auth. The password and the cached list URIs go.
+        cfg.AtProtocolPassword = string.Empty;
+        cfg.WatchedMoviesListUri = string.Empty;
+        cfg.CurrentlyWatchingTvShowsListUri = string.Empty;
+        cfg.WatchedTvShowsListUri = string.Empty;
+        cfg.MovieWatchlistUri = string.Empty;
+        cfg.TvShowWatchlistUri = string.Empty;
         Plugin.Instance!.UpdateConfiguration(cfg);
         return Ok(new { connected = false });
     }
@@ -199,6 +210,7 @@ public class SettingsRequest
     public string? Handle { get; set; }
     public string? Password { get; set; }
     public string? PdsHost { get; set; }
-    public bool AutoPostMovies { get; set; } = true;
+    public bool? AutoPostMovies { get; set; }
+    public bool? AutoPostTvShows { get; set; }
     public string? TmdbApiKey { get; set; }
 }
