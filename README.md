@@ -123,6 +123,7 @@ This plugin writes to the `social.popfeed.feed.listItem` collection. For more de
 
 | Version | Changes |
 |---------|---------|
+| 1.2.1 | Dedup and list discovery read every page of records, not only the newest 100. Partial list discovery keeps what it found. Settings saves the TV auto-log flag. Disconnect clears the password and cached lists. |
 | 1.2.0 | TV show support, movie & show watchlists, 5-list discovery with status panel, poster blob upload. |
 | 1.1.1 | Auto-refresh expired AT Protocol token. |
 | 1.1.0 | Final stable release. Removed review record (listItem only). 90% threshold. |
