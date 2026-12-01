@@ -13,11 +13,13 @@ namespace Jellyfin.Plugin.Jellyfin2PopFeed.Services;
 public class PopFeedService : IPopFeedService
 {
     private readonly IAtProtocolService _atProtocolService;
+    private readonly WatchRetryQueue _retryQueue;
     private readonly ILogger<PopFeedService> _logger;
 
-    public PopFeedService(IAtProtocolService atProtocolService, ILogger<PopFeedService> logger)
+    public PopFeedService(IAtProtocolService atProtocolService, WatchRetryQueue retryQueue, ILogger<PopFeedService> logger)
     {
         _atProtocolService = atProtocolService;
+        _retryQueue = retryQueue;
         _logger = logger;
     }
 
@@ -71,20 +73,75 @@ public class PopFeedService : IPopFeedService
         var releaseDate = item.PremiereDate?.ToString("yyyy-MM-dd");
         var genres = item.Genres?.ToList() ?? new List<string>();
 
-        var success = await _atProtocolService.LogMovieWatchAsync(
-            config, movieTitle, movieYear, tmdbId, releaseDate, genres, director,
-            posterUrl, backdropUrl, imdbId);
-
-        if (success)
+        var watch = new PendingMovieWatch
         {
-            _logger.LogInformation("Logged watch for {Title} ({Year}) to PopFeed Watched Movies", movieTitle, movieYear);
+            Title = movieTitle,
+            Year = movieYear,
+            TmdbId = tmdbId,
+            ReleaseDate = releaseDate,
+            Genres = genres,
+            Director = director,
+            PosterUrl = posterUrl,
+            BackdropUrl = backdropUrl,
+            ImdbId = imdbId,
+            WatchedAt = DateTime.UtcNow,
+        };
 
-            // Remove from Movie Watchlist if present
-            if (!string.IsNullOrEmpty(config.MovieWatchlistUri))
-                await RemoveFromWatchlistAsync(config, tmdbId, movieTitle, config.MovieWatchlistUri, "movie_watchlist");
-        }
-        else
+        if (!await PostMovieAsync(config, watch))
+        {
             _logger.LogError("Failed to log watch for {Title} ({Year})", movieTitle, movieYear);
+            _retryQueue.Enqueue(watch);
+        }
+    }
+
+    /// <summary>
+    /// Writes one movie watch and, on success, removes the movie from the Movie Watchlist.
+    /// </summary>
+    private async Task<bool> PostMovieAsync(PluginConfiguration config, PendingMovieWatch w)
+    {
+        var success = await _atProtocolService.LogMovieWatchAsync(
+            config, w.Title, w.Year, w.TmdbId, w.ReleaseDate, w.Genres, w.Director,
+            w.PosterUrl, w.BackdropUrl, w.ImdbId, w.WatchedAt);
+
+        if (!success) return false;
+
+        _logger.LogInformation("Logged watch for {Title} ({Year}) to PopFeed Watched Movies", w.Title, w.Year);
+
+        // Remove from Movie Watchlist if present
+        if (!string.IsNullOrEmpty(config.MovieWatchlistUri))
+            await RemoveFromWatchlistAsync(config, w.TmdbId, w.Title, config.MovieWatchlistUri, "movie_watchlist");
+
+        return true;
+    }
+
+    public async Task RetryQueuedWatchesAsync()
+    {
+        if (_retryQueue.Count == 0) return;
+
+        var config = Plugin.Instance?.Configuration;
+        if (config == null || !config.AutoPostMovies || string.IsNullOrEmpty(config.AtProtocolAccessToken))
+            return;
+
+        foreach (var watch in _retryQueue.GetDue())
+        {
+            // The first try may have reached the PDS even though the answer was lost.
+            if (await _atProtocolService.MovieWatchExistsAsync(config, watch.TmdbId, watch.Title))
+            {
+                _logger.LogInformation("{Title} is already on the PDS, dropping it from the retry queue", watch.Title);
+                _retryQueue.Remove(watch.Id);
+                continue;
+            }
+
+            if (await PostMovieAsync(config, watch))
+            {
+                _retryQueue.Remove(watch.Id);
+                continue;
+            }
+
+            // The PDS is probably still down: count this attempt and try the rest later.
+            _retryQueue.MarkFailed(watch.Id);
+            break;
+        }
     }
 
     // ======================== TV SHOWS ========================

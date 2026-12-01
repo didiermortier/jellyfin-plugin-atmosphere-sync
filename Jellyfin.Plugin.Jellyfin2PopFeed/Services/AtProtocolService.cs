@@ -296,7 +296,8 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
         string? director,
         string? posterUrl,
         string? backdropUrl,
-        string? imdbId)
+        string? imdbId,
+        DateTime? watchedAt = null)
     {
         if (string.IsNullOrEmpty(config.AtProtocolAccessToken)) return false;
         if (string.IsNullOrEmpty(config.WatchedMoviesListUri))
@@ -309,7 +310,8 @@ public async Task<TmdbTvShowResult?> FetchTmdbTvShowAsync(string tmdbId, string 
         if (!string.IsNullOrEmpty(tmdbId)) identifiers["tmdbId"] = tmdbId;
         if (!string.IsNullOrEmpty(imdbId)) identifiers["imdbId"] = imdbId;
 
-        var now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        // A retried watch passes the time the movie was really finished.
+        var now = (watchedAt ?? DateTime.UtcNow).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
         // Upload poster blob if we have a TMDB image URL
         Dictionary<string, object>? posterBlob = null;
