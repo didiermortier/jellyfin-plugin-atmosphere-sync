@@ -34,7 +34,7 @@ The plugin creates a single `social.popfeed.feed.listItem` record on your PDS wi
 | releaseDate | "2025-07-22" |
 | addedAt | 2026-08-21T23:50:10Z |
 
-The PopFeed AppView generates the Activity feed entry from the listItem record.
+The record shows up in your PopFeed lists. Tested 2026-11-30: a record written straight to your PDS does not create a "marked as watched" entry in PopFeed Activity, even with `completedAt`. PopFeed seems to create those entries only when its own server writes the record.
 
 ## Installation
 
@@ -109,7 +109,7 @@ This plugin writes to the `social.popfeed.feed.listItem` collection. For more de
 
 ## Roadmap
 
-- [x] Movie support -- Diary, Watched Movies, Activity
+- [x] Movie support -- Watched Movies list (no Activity entry, see above)
 - [x] TV show support -- Currently Watching / Watched Shows, per-season
 - [x] Movie & TV show watchlists with auto-removal
 - [x] Poster image upload via TMDb API (CDN url + PDS blob)
@@ -123,7 +123,7 @@ This plugin writes to the `social.popfeed.feed.listItem` collection. For more de
 
 | Version | Changes |
 |---------|---------|
-| 1.2.3 | Watched movies and finished shows now carry `completedAt`, the way the PopFeed app writes them. Your watches should now show as "marked as watched" in PopFeed Activity. |
+| 1.2.3 | Watched movies and finished shows now carry `completedAt`, the way the PopFeed app writes them. This fills the PopFeed Diary date. It does not create "marked as watched" entries in PopFeed Activity: those need PopFeed's own server to write the record. |
 | 1.2.2 | Plugin settings routes now need an admin account. Duplicate checks accept ids stored as JSON numbers (a record from another tool no longer stops a post). Test Connection refreshes an expired token instead of reporting a false failure. |
 | 1.2.1 | Dedup and list discovery read every page of records, not only the newest 100. Partial list discovery keeps what it found. Settings saves the TV auto-log flag. Disconnect clears the password and cached lists. |
 | 1.2.0 | TV show support, movie & show watchlists, 5-list discovery with status panel, poster blob upload. |

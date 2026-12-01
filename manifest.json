@@ -10,7 +10,7 @@
         "versions": [
             {
                 "version": "1.2.3.0",
-                "changelog": "Watched movies and finished shows now carry completedAt, the way the PopFeed app writes them. In a test, a movie logged by the PopFeed app appeared in the Activity feed as marked as watched. Records without completedAt did not.",
+                "changelog": "Watched movies and finished shows now carry completedAt, the way the PopFeed app writes them. This fills the PopFeed Diary date. It does not create marked as watched entries in PopFeed Activity.",
                 "targetAbi": "10.11.0.0",
                 "sourceUrl": "https://github.com/didiermortier/jellyfin2popfeed-plugin/releases/download/v1.2.3/Jellyfin.Plugin.Jellyfin2PopFeed.zip",
                 "checksum": "bf62b071586097b2ab9a3b5d3b5a4945",
