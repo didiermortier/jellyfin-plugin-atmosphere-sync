@@ -82,7 +82,8 @@ public interface IAtProtocolService
         string? director,
         string? posterUrl,
         string? backdropUrl,
-        string? imdbId);
+        string? imdbId,
+        System.DateTime? watchedAt = null);
 
     Task<bool> MovieWatchExistsAsync(PluginConfiguration config, string? tmdbId, string movieTitle);
 

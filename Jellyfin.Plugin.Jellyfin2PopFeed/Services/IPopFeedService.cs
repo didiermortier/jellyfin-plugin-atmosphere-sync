@@ -7,4 +7,7 @@ public interface IPopFeedService
 {
     Task OnMovieFinishedAsync(BaseItem item);
     Task OnTvPlaybackDetectedAsync(BaseItem item, bool isFinished);
+
+    /// <summary>Retries movie watches that could not be posted earlier.</summary>
+    Task RetryQueuedWatchesAsync();
 }

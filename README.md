@@ -123,6 +123,7 @@ This plugin writes to the `social.popfeed.feed.listItem` collection. For more de
 
 | Version | Changes |
 |---------|---------|
+| 1.3.0 | A movie watch that cannot be posted (PDS down, login expired) is kept in a small queue file and retried every few minutes, with the real watch time. It waits up to 14 days. Movies only. TV shows are not queued yet. |
 | 1.2.3 | Watched movies and finished shows now carry `completedAt`, the way the PopFeed app writes them. This fills the PopFeed Diary date. It does not create "marked as watched" entries in PopFeed Activity: those need PopFeed's own server to write the record. |
 | 1.2.2 | Plugin settings routes now need an admin account. Duplicate checks accept ids stored as JSON numbers (a record from another tool no longer stops a post). Test Connection refreshes an expired token instead of reporting a false failure. |
 | 1.2.1 | Dedup and list discovery read every page of records, not only the newest 100. Partial list discovery keeps what it found. Settings saves the TV auto-log flag. Disconnect clears the password and cached lists. |
