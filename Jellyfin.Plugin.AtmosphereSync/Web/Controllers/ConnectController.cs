@@ -27,6 +27,8 @@ public class SyncSettingsRequest
 {
     public bool? SyncMovies { get; set; }
     public bool? SyncTvShows { get; set; }
+    public bool? SyncMusic { get; set; }
+    public bool? ShareNowPlaying { get; set; }
 }
 
 /// <summary>
@@ -42,15 +44,17 @@ public class ConnectController : ControllerBase
     private readonly PdsClient _pds;
     private readonly IPopFeedService _popFeed;
     private readonly WatchRetryQueue _queue;
+    private readonly PlayRetryQueue _plays;
     private readonly IUserManager _users;
 
-    public ConnectController(AccountStore store, OAuthClient oauth, PdsClient pds, IPopFeedService popFeed, WatchRetryQueue queue, IUserManager users)
+    public ConnectController(AccountStore store, OAuthClient oauth, PdsClient pds, IPopFeedService popFeed, WatchRetryQueue queue, PlayRetryQueue plays, IUserManager users)
     {
         _store = store;
         _oauth = oauth;
         _pds = pds;
         _popFeed = popFeed;
         _queue = queue;
+        _plays = plays;
         _users = users;
     }
 
@@ -120,6 +124,8 @@ public class ConnectController : ControllerBase
         {
             if (request.SyncMovies.HasValue) a.SyncMovies = request.SyncMovies.Value;
             if (request.SyncTvShows.HasValue) a.SyncTvShows = request.SyncTvShows.Value;
+            if (request.SyncMusic.HasValue) a.SyncMusic = request.SyncMusic.Value;
+            if (request.ShareNowPlaying.HasValue) a.ShareNowPlaying = request.ShareNowPlaying.Value;
         });
         return updated == null ? NotFound(new { message = "Connect an account first." }) : Ok(Describe(userId));
     }
@@ -163,7 +169,7 @@ public class ConnectController : ControllerBase
         {
             userName = user?.Username ?? string.Empty,
             oauthAvailable = OAuthClient.PublicUrl() != null,
-            account = a == null ? null : DescribeAccount(a, _queue.CountFor(userId)),
+            account = a == null ? null : DescribeAccount(a, _queue.CountFor(userId) + _plays.CountFor(userId)),
         };
     }
 
@@ -178,6 +184,8 @@ public class ConnectController : ControllerBase
         lastError = a.LastError,
         syncMovies = a.SyncMovies,
         syncTvShows = a.SyncTvShows,
+        syncMusic = a.SyncMusic,
+        shareNowPlaying = a.ShareNowPlaying,
         hasMovieLists = a.HasMovieLists,
         hasTvLists = a.HasTvLists,
         queued,

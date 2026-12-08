@@ -124,8 +124,12 @@
         <label class="switch"><input id="syncTv" type="checkbox"><span></span></label>
       </div>
       <div class="row">
-        <div>Music<small>To teal.fm</small></div>
-        <span class="soon">Coming soon</span>
+        <div>Music<small>Songs to teal.fm once you have heard half (up to 4 minutes)</small></div>
+        <label class="switch"><input id="syncMusic" type="checkbox"><span></span></label>
+      </div>
+      <div class="row" id="nowPlayingRow">
+        <div>Now playing<small>Show the song you are listening to on teal.fm. Anyone can see it.</small></div>
+        <label class="switch"><input id="shareNowPlaying" type="checkbox"><span></span></label>
       </div>
       <div class="row">
         <div>Books and audiobooks<small>To BookHive and PopFeed</small></div>
@@ -243,6 +247,10 @@
 
     $('syncMovies').checked = a.syncMovies;
     $('syncTv').checked = a.syncTvShows;
+    $('syncMusic').checked = a.syncMusic;
+    $('shareNowPlaying').checked = a.shareNowPlaying;
+    $('shareNowPlaying').disabled = !a.syncMusic;
+    $('nowPlayingRow').style.opacity = a.syncMusic ? '' : '0.5';
 
     var missing = !a.hasMovieLists || !a.hasTvLists;
     $('listsHint').textContent = missing ? 'Your PopFeed lists were not found yet. Open popfeed.social once so it creates them. Syncing starts by itself after that.' : '';
@@ -259,7 +267,7 @@
       var time = document.createElement('time'); time.textContent = ago(e.at); time.dateTime = e.at;
       li.appendChild(icon); li.appendChild(text); li.appendChild(time); ul.appendChild(li);
     });
-    if (!ul.children.length) { var li = document.createElement('li'); li.textContent = 'Nothing yet. Finish a movie or start a show in Jellyfin.'; li.style.color = 'var(--muted)'; ul.appendChild(li); }
+    if (!ul.children.length) { var li = document.createElement('li'); li.textContent = 'Nothing yet. Finish a movie, start a show or play a song in Jellyfin.'; li.style.color = 'var(--muted)'; ul.appendChild(li); }
     $('queued').textContent = a.queued ? a.queued + ' watch(es) waiting to be posted. They retry by themselves.' : '';
     show('queued', a.queued > 0);
   }
@@ -304,11 +312,18 @@
   });
 
   function saveSync() {
-    call('POST', api('Me/Settings'), { syncMovies: $('syncMovies').checked, syncTvShows: $('syncTv').checked })
+    call('POST', api('Me/Settings'), {
+      syncMovies: $('syncMovies').checked,
+      syncTvShows: $('syncTv').checked,
+      syncMusic: $('syncMusic').checked,
+      shareNowPlaying: $('shareNowPlaying').checked
+    })
       .then(render).catch(function (e) { message(e.message, 'bad'); });
   }
   $('syncMovies').addEventListener('change', saveSync);
   $('syncTv').addEventListener('change', saveSync);
+  $('syncMusic').addEventListener('change', saveSync);
+  $('shareNowPlaying').addEventListener('change', saveSync);
 
   $('recheckBtn').addEventListener('click', function () {
     var b = this; b.disabled = true;

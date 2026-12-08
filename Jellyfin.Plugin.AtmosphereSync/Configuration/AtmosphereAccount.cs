@@ -47,6 +47,12 @@ public class AtmosphereAccount
     public bool SyncMovies { get; set; } = true;
     public bool SyncTvShows { get; set; } = true;
 
+    /// <summary>Songs to teal.fm. On by default, also for accounts connected before 2.1.</summary>
+    public bool SyncMusic { get; set; } = true;
+
+    /// <summary>Show the song playing right now on teal.fm. Needs SyncMusic.</summary>
+    public bool ShareNowPlaying { get; set; } = true;
+
     // --- PopFeed lists, found on the PDS ---
     public string WatchedMoviesListUri { get; set; } = string.Empty;
     public string CurrentlyWatchingTvShowsListUri { get; set; } = string.Empty;

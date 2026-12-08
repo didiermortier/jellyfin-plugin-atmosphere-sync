@@ -11,6 +11,7 @@ namespace Jellyfin.Plugin.AtmosphereSync.Services;
 
 /// <summary>
 /// The background loop that lets users forget about the plugin. Every few minutes it retries watches
+/// and plays
 /// that failed to post; every few hours it renews idle sessions so they never expire. On the first
 /// pass it also moves a 1.x account to its new owner.
 /// </summary>
@@ -25,6 +26,7 @@ public class WatchRetryService : IHostedService, IDisposable
     private readonly AccountStore _store;
     private readonly WatchRetryQueue _queue;
     private readonly PdsClient _pds;
+    private readonly MusicService _music;
     private readonly ILogger<WatchRetryService> _logger;
     private CancellationTokenSource? _cts;
     private Task? _loop;
@@ -36,6 +38,7 @@ public class WatchRetryService : IHostedService, IDisposable
         AccountStore store,
         WatchRetryQueue queue,
         PdsClient pds,
+        MusicService music,
         ILogger<WatchRetryService> logger)
     {
         _scopeFactory = scopeFactory;
@@ -43,6 +46,7 @@ public class WatchRetryService : IHostedService, IDisposable
         _store = store;
         _queue = queue;
         _pds = pds;
+        _music = music;
         _logger = logger;
     }
 
@@ -83,6 +87,15 @@ public class WatchRetryService : IHostedService, IDisposable
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _logger.LogError(ex, "Error while retrying queued watches");
+                }
+
+                try
+                {
+                    await _music.RetryQueuedPlaysAsync(token);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Error while retrying queued plays");
                 }
 
                 if (DateTime.UtcNow - _lastKeepAlive > KeepAliveInterval)
