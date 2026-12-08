@@ -1,0 +1,42 @@
+<div id="atmosphereSyncPage" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/AtmosphereSyncjs">
+    <div data-role="content">
+        <div class="content-primary">
+            <h1>Atmosphere Sync</h1>
+            <p>Syncs what people watch in Jellyfin to their own Atmosphere account (Bluesky, Eurosky and others), for apps like PopFeed. Each Jellyfin user connects their own account.</p>
+
+            <div id="asMessage" class="hide" style="padding: 0.8em 1em; border-radius: 6px; margin: 1em 0;"></div>
+
+            <div class="verticalSection">
+                <h2 class="sectionTitle">Your account</h2>
+                <div id="asMe" style="margin-bottom: 0.8em;"></div>
+                <a is="emby-linkbutton" id="asOpenConnect" class="raised button-submit block emby-button" href="#" target="_blank" rel="noopener">
+                    <span id="asOpenConnectLabel">Connect your Atmosphere account</span>
+                </a>
+            </div>
+
+            <form id="asSettingsForm" class="verticalSection">
+                <h2 class="sectionTitle">Server</h2>
+                <div class="inputContainer">
+                    <input is="emby-input" id="asPublicUrl" type="url" label="Public address of this Jellyfin server" placeholder="https://media.example.com" />
+                    <div class="fieldDescription">The https address people use from the internet, without a port. Atmosphere servers send people back here after they sign in. Leave empty if this server is only on your home network; people then connect with an app password.</div>
+                    <div id="asUrlStatus" class="fieldDescription" style="margin-top: 0.4em;"></div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" id="asTmdbKey" type="password" label="TMDb API key" autocomplete="off" />
+                    <div class="fieldDescription">Adds posters, the director and season data. Free at <a class="button-link" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a>. Leave empty to keep the saved key.</div>
+                </div>
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+            </form>
+
+            <div class="verticalSection">
+                <h2 class="sectionTitle">Users</h2>
+                <p class="fieldDescription" style="margin-top: 0;">Send this link to the people on your server. They sign in to Jellyfin, connect their account once, and that is it.</p>
+                <div style="display: flex; gap: 0.5em; align-items: center; margin-bottom: 1em;">
+                    <input is="emby-input" id="asShareLink" type="text" readonly style="flex: 1;" />
+                    <button is="emby-button" id="asCopyLink" type="button" class="raised"><span>Copy</span></button>
+                </div>
+                <div id="asUsers" class="paperList"></div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -6,7 +6,7 @@
         "overview": "Auto-log watched movies and TV shows to Popfeed",
         "owner": "didiermortier",
         "category": "General",
-        "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin2popfeed-plugin/main/Jellyfin.Plugin.Jellyfin2PopFeed/thumb.png",
+        "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin2popfeed-plugin/main/Jellyfin.Plugin.AtmosphereSync/thumb.png",
         "versions": [
             {
                 "version": "1.3.0.0",

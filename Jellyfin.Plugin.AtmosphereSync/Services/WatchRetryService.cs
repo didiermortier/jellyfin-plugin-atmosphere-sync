@@ -1,37 +1,57 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.AtmosphereSync.Atproto;
+using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Jellyfin.Plugin.Jellyfin2PopFeed.Services;
+namespace Jellyfin.Plugin.AtmosphereSync.Services;
 
 /// <summary>
-/// Wakes up every few minutes and retries watches that failed to post.
-/// The queue decides which entries are due, so most wake-ups do nothing.
+/// The background loop that lets users forget about the plugin. Every few minutes it retries watches
+/// that failed to post; every few hours it renews idle sessions so they never expire. On the first
+/// pass it also moves a 1.x account to its new owner.
 /// </summary>
 public class WatchRetryService : IHostedService, IDisposable
 {
     private static readonly TimeSpan FirstDelay = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromHours(6);
 
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IUserManager _userManager;
+    private readonly AccountStore _store;
+    private readonly WatchRetryQueue _queue;
+    private readonly PdsClient _pds;
     private readonly ILogger<WatchRetryService> _logger;
     private CancellationTokenSource? _cts;
     private Task? _loop;
+    private DateTime _lastKeepAlive = DateTime.MinValue;
 
-    public WatchRetryService(IServiceScopeFactory scopeFactory, ILogger<WatchRetryService> logger)
+    public WatchRetryService(
+        IServiceScopeFactory scopeFactory,
+        IUserManager userManager,
+        AccountStore store,
+        WatchRetryQueue queue,
+        PdsClient pds,
+        ILogger<WatchRetryService> logger)
     {
         _scopeFactory = scopeFactory;
+        _userManager = userManager;
+        _store = store;
+        _queue = queue;
+        _pds = pds;
         _logger = logger;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        LegacyMigration.TryRun(_userManager, _store, _queue, _logger);
         _cts = new CancellationTokenSource();
         _loop = Task.Run(() => RunAsync(_cts.Token));
-        _logger.LogInformation("Jellyfin2PopFeed WatchRetryService started");
+        _logger.LogInformation("Atmosphere Sync background service started");
         return Task.CompletedTask;
     }
 
@@ -53,15 +73,29 @@ public class WatchRetryService : IHostedService, IDisposable
             using var timer = new PeriodicTimer(Interval);
             do
             {
+                LegacyMigration.TryRun(_userManager, _store, _queue, _logger);
+
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
-                    var service = scope.ServiceProvider.GetRequiredService<IPopFeedService>();
-                    await service.RetryQueuedWatchesAsync();
+                    await scope.ServiceProvider.GetRequiredService<IPopFeedService>().RetryQueuedWatchesAsync();
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _logger.LogError(ex, "Error while retrying queued watches");
+                }
+
+                if (DateTime.UtcNow - _lastKeepAlive > KeepAliveInterval)
+                {
+                    _lastKeepAlive = DateTime.UtcNow;
+                    try
+                    {
+                        await _pds.KeepAliveAsync(token);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogError(ex, "Error while renewing sessions");
+                    }
                 }
             }
             while (await timer.WaitForNextTickAsync(token));
