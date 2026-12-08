@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Atmosphere Sync</title>
+<style>
+  :root {
+    --bg: #101010; --card: #1c1c1e; --line: #2c2c2e; --text: #f2f2f2; --muted: #a0a0a5;
+    --accent: #00a4dc; --ok: #34c759; --warn: #ff9f0a; --bad: #ff453a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 17px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
+  input[type=text], input[type=password] {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: #0b0b0c; color: var(--text); font-size: 16px;
+  }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button {
+    appearance: none; border: 0; border-radius: 10px; padding: 12px 18px; font-size: 16px; font-weight: 600;
+    background: var(--accent); color: #fff; cursor: pointer; width: 100%; margin-top: 16px;
+  }
+  button.secondary { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  button.danger { background: transparent; border: 1px solid #5a2622; color: var(--bad); font-weight: 500; }
+  button:disabled { opacity: .6; cursor: default; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  .hint a, .lead a { color: var(--accent); }
+  .msg { border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 15px; }
+  .msg.ok { background: rgba(52,199,89,.12); border: 1px solid rgba(52,199,89,.35); }
+  .msg.bad { background: rgba(255,69,58,.12); border: 1px solid rgba(255,69,58,.35); }
+  .msg.warn { background: rgba(255,159,10,.12); border: 1px solid rgba(255,159,10,.35); }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); flex: none; }
+  .dot.warn { background: var(--warn); }
+  .who strong { display: block; word-break: break-all; }
+  .who span { color: var(--muted); font-size: 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row small { display: block; color: var(--muted); font-size: 13px; }
+  .switch { position: relative; width: 50px; height: 30px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #3a3a3c; border-radius: 30px; transition: .2s; cursor: pointer; }
+  .switch span::before { content: ""; position: absolute; width: 26px; height: 26px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--ok); }
+  .switch input:checked + span::before { transform: translateX(20px); }
+  .soon { color: var(--muted); font-size: 13px; border: 1px solid var(--line); border-radius: 20px; padding: 2px 10px; flex: none; }
+  ul.activity { list-style: none; margin: 0; padding: 0; }
+  ul.activity li { display: flex; gap: 10px; padding: 6px 0; font-size: 15px; }
+  ul.activity time { color: var(--muted); font-size: 13px; margin-left: auto; white-space: nowrap; }
+  .foot { text-align: center; margin-top: 24px; font-size: 14px; }
+  .foot a { color: var(--muted); }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Atmosphere Sync</h1>
+  <p class="lead">Share what you watch in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky or PopFeed. Connect once, and it runs by itself.</p>
+
+  <div id="msg" class="msg hide"></div>
+
+  <!-- 1. Sign in to Jellyfin (only when the browser has no Jellyfin session) -->
+  <section id="jfLogin" class="card hide">
+    <h2>First, sign in to Jellyfin</h2>
+    <form id="jfForm">
+      <label for="jfUser">Jellyfin user name</label>
+      <input id="jfUser" type="text" autocomplete="username" autocapitalize="none" required>
+      <label for="jfPw">Jellyfin password</label>
+      <input id="jfPw" type="password" autocomplete="current-password">
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <!-- 2. Connect -->
+  <section id="connect" class="card hide">
+    <h2 id="connectTitle">Connect your account</h2>
+    <form id="oauthForm">
+      <label for="handle">Your handle</label>
+      <input id="handle" type="text" placeholder="alice.bsky.social" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <p class="hint">You will sign in on your own server and approve access once. Jellyfin never sees your password.</p>
+      <button type="submit">Connect</button>
+    </form>
+    <details id="appPwBox">
+      <summary>Use an app password instead</summary>
+      <form id="appPwForm">
+        <p class="hint" id="appPwWhy">Create an app password in your Bluesky app under Settings, Privacy and security, App passwords. It can only post, not change your account.</p>
+        <label for="apHandle">Your handle</label>
+        <input id="apHandle" type="text" placeholder="alice.bsky.social" autocapitalize="none" spellcheck="false" required>
+        <label for="apPassword">App password</label>
+        <input id="apPassword" type="password" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off" required>
+        <button type="submit" class="secondary">Connect with app password</button>
+      </form>
+    </details>
+  </section>
+
+  <!-- 3. Connected -->
+  <section id="connected" class="hide">
+    <div class="card">
+      <div class="who">
+        <div id="statusDot" class="dot"></div>
+        <div><strong id="whoHandle"></strong><span id="whoServer"></span></div>
+      </div>
+      <p id="listsHint" class="hint hide"></p>
+      <button id="recheckBtn" class="secondary hide" type="button">Check again</button>
+    </div>
+
+    <div class="card">
+      <h2>What to sync</h2>
+      <div class="row">
+        <div>Movies<small>Added to PopFeed when you finish a movie</small></div>
+        <label class="switch"><input id="syncMovies" type="checkbox"><span></span></label>
+      </div>
+      <div class="row">
+        <div>TV shows<small>Currently watching, then watched when a season ends</small></div>
+        <label class="switch"><input id="syncTv" type="checkbox"><span></span></label>
+      </div>
+      <div class="row">
+        <div>Music<small>To teal.fm</small></div>
+        <span class="soon">Coming soon</span>
+      </div>
+      <div class="row">
+        <div>Books and audiobooks<small>To BookHive and PopFeed</small></div>
+        <span class="soon">Coming soon</span>
+      </div>
+      <p class="hint">New types turn on with an update. You will not need to connect again.</p>
+    </div>
+
+    <div class="card">
+      <h2>Recent activity</h2>
+      <ul id="activity" class="activity"></ul>
+      <p id="queued" class="hint hide"></p>
+    </div>
+
+    <button id="disconnectBtn" class="danger" type="button">Disconnect</button>
+  </section>
+
+  <p class="foot"><a id="backLink" href="../web/">Back to Jellyfin</a></p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var base = location.pathname.replace(/\/AtmosphereSync\/Connect.*$/i, '');
+  var api = function (p) { return base + '/AtmosphereSync/' + p; };
+  var $ = function (id) { return document.getElementById(id); };
+  var token = null;
+  var state = null;
+
+  $('backLink').href = base + '/web/';
+
+  function deviceId() {
+    var id = localStorage.getItem('atmosphereSyncDeviceId');
+    if (!id) { id = 'as-' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('atmosphereSyncDeviceId', id); }
+    return id;
+  }
+
+  function authHeader() {
+    var h = 'MediaBrowser Client="Atmosphere Sync", Device="Browser", DeviceId="' + deviceId() + '", Version="2.0.0"';
+    return token ? h + ', Token="' + token + '"' : h;
+  }
+
+  // The Jellyfin web app keeps its session in localStorage on this same address.
+  function tokenFromJellyfinWeb() {
+    try {
+      var creds = JSON.parse(localStorage.getItem('jellyfin_credentials') || '{}');
+      var servers = (creds.Servers || []).filter(function (s) { return s.AccessToken && s.UserId; });
+      var here = location.origin.toLowerCase();
+      var match = servers.filter(function (s) {
+        return [s.ManualAddress, s.LocalAddress, s.RemoteAddress].some(function (a) { return a && a.toLowerCase().indexOf(here) === 0; });
+      });
+      var list = match.length ? match : servers;
+      list.sort(function (a, b) { return (b.DateLastAccessed || 0) - (a.DateLastAccessed || 0); });
+      return list.length ? list[0].AccessToken : null;
+    } catch (e) { return null; }
+  }
+
+  function call(method, path, body) {
+    var opts = { method: method, headers: { 'Authorization': authHeader(), 'Accept': 'application/json' } };
+    if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    return fetch(path, opts).then(function (r) {
+      return r.text().then(function (t) {
+        var data = null; try { data = t ? JSON.parse(t) : null; } catch (e) { /* not json */ }
+        if (!r.ok) { var err = new Error((data && data.message) || ('Request failed (' + r.status + ')')); err.status = r.status; throw err; }
+        return data;
+      });
+    });
+  }
+
+  function show(id, on) { $(id).classList.toggle('hide', !on); }
+
+  function message(text, kind) {
+    var m = $('msg');
+    m.textContent = text || '';
+    m.className = 'msg ' + (kind || 'ok') + (text ? '' : ' hide');
+  }
+
+  function busy(form, on) {
+    Array.prototype.forEach.call(form.querySelectorAll('button'), function (b) { b.disabled = on; });
+  }
+
+  function ago(iso) {
+    var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+    return Math.floor(s / 86400) + ' d ago';
+  }
+
+  function render(me) {
+    state = me;
+    show('jfLogin', false);
+    var a = me.account;
+    var needsConnect = !a || a.needsReconnect;
+    show('connect', needsConnect);
+    show('connected', !!a);
+
+    // OAuth needs a public https address. Without it, the app password is the way in.
+    show('oauthForm', me.oauthAvailable);
+    $('appPwBox').open = !me.oauthAvailable;
+    $('appPwBox').querySelector('summary').classList.toggle('hide', !me.oauthAvailable);
+    if (!me.oauthAvailable) $('appPwWhy').textContent = 'This Jellyfin server cannot use the normal sign-in, so connect with an app password. Create one in your Bluesky app under Settings, Privacy and security, App passwords. It can only post, not change your account.';
+
+    if (!a) { $('connectTitle').textContent = 'Connect your account'; return; }
+
+    $('connectTitle').textContent = 'Connect again';
+    if (!$('handle').value) $('handle').value = a.handle;
+    if (!$('apHandle').value) $('apHandle').value = a.handle;
+
+    $('whoHandle').textContent = '@' + a.handle;
+    $('whoServer').textContent = a.needsReconnect
+      ? 'The connection has ended. Connect again to keep syncing.'
+      : 'Connected on ' + a.server + (a.authMethod === 'app-password' ? ' with an app password' : '');
+    $('statusDot').className = 'dot' + (a.needsReconnect || a.lastError ? ' warn' : '');
+
+    $('syncMovies').checked = a.syncMovies;
+    $('syncTv').checked = a.syncTvShows;
+
+    var missing = !a.hasMovieLists || !a.hasTvLists;
+    $('listsHint').textContent = missing ? 'Your PopFeed lists were not found yet. Open popfeed.social once so it creates them. Syncing starts by itself after that.' : '';
+    show('listsHint', missing && !a.needsReconnect);
+    show('recheckBtn', missing && !a.needsReconnect);
+    if (!missing && a.lastError && !a.needsReconnect) { $('listsHint').textContent = a.lastError; show('listsHint', true); }
+
+    var ul = $('activity');
+    ul.innerHTML = '';
+    (a.activity || []).forEach(function (e) {
+      var li = document.createElement('li');
+      var icon = document.createElement('span'); icon.textContent = e.ok ? '\u2713' : '!'; icon.style.color = e.ok ? 'var(--ok)' : 'var(--warn)';
+      var text = document.createElement('span'); text.textContent = e.text;
+      var time = document.createElement('time'); time.textContent = ago(e.at); time.dateTime = e.at;
+      li.appendChild(icon); li.appendChild(text); li.appendChild(time); ul.appendChild(li);
+    });
+    if (!ul.children.length) { var li = document.createElement('li'); li.textContent = 'Nothing yet. Finish a movie or start a show in Jellyfin.'; li.style.color = 'var(--muted)'; ul.appendChild(li); }
+    $('queued').textContent = a.queued ? a.queued + ' watch(es) waiting to be posted. They retry by themselves.' : '';
+    show('queued', a.queued > 0);
+  }
+
+  function load() {
+    return call('GET', api('Me')).then(render).catch(function (e) {
+      if (e.status === 401 || e.status === 403) { token = null; sessionStorage.removeItem('atmosphereSyncToken'); show('jfLogin', true); show('connect', false); show('connected', false); }
+      else message(e.message, 'bad');
+    });
+  }
+
+  $('jfForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    busy(this, true);
+    var form = this;
+    token = null;
+    call('POST', base + '/Users/AuthenticateByName', { Username: $('jfUser').value, Pw: $('jfPw').value })
+      .then(function (r) { token = r.AccessToken; sessionStorage.setItem('atmosphereSyncToken', token); message(''); return load(); })
+      .catch(function () { message('Wrong Jellyfin user name or password.', 'bad'); })
+      .then(function () { busy(form, false); });
+  });
+
+  $('oauthForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    busy(this, true);
+    var form = this;
+    message('');
+    call('POST', api('Me/OAuth'), { handle: $('handle').value })
+      .then(function (r) { location.href = r.url; })
+      .catch(function (e) { message(e.message, 'bad'); busy(form, false); });
+  });
+
+  $('appPwForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    busy(this, true);
+    var form = this;
+    message('');
+    call('POST', api('Me/AppPassword'), { handle: $('apHandle').value, password: $('apPassword').value })
+      .then(function (me) { $('apPassword').value = ''; message('Connected. You can close this page.', 'ok'); render(me); })
+      .catch(function (e) { message(e.message, 'bad'); })
+      .then(function () { busy(form, false); });
+  });
+
+  function saveSync() {
+    call('POST', api('Me/Settings'), { syncMovies: $('syncMovies').checked, syncTvShows: $('syncTv').checked })
+      .then(render).catch(function (e) { message(e.message, 'bad'); });
+  }
+  $('syncMovies').addEventListener('change', saveSync);
+  $('syncTv').addEventListener('change', saveSync);
+
+  $('recheckBtn').addEventListener('click', function () {
+    var b = this; b.disabled = true;
+    call('POST', api('Me/Refresh')).then(render).catch(function (e) { message(e.message, 'bad'); }).then(function () { b.disabled = false; });
+  });
+
+  $('disconnectBtn').addEventListener('click', function () {
+    if (!confirm('Stop syncing to @' + (state && state.account ? state.account.handle : '') + '? What was already posted stays on your account.')) return;
+    var b = this; b.disabled = true;
+    call('POST', api('Me/Disconnect')).then(function (me) { message('Disconnected.', 'ok'); render(me); })
+      .catch(function (e) { message(e.message, 'bad'); }).then(function () { b.disabled = false; });
+  });
+
+  // Coming back from the sign-in page.
+  var q = new URLSearchParams(location.search);
+  if (q.get('connected')) message('Connected. Everything you watch now syncs by itself. You can close this page.', 'ok');
+  if (q.get('error')) message(q.get('error'), 'bad');
+  if (q.toString()) history.replaceState(null, '', location.pathname);
+
+  token = sessionStorage.getItem('atmosphereSyncToken') || tokenFromJellyfinWeb();
+  if (token) load(); else show('jfLogin', true);
+})();
+</script>
+</body>
+</html>

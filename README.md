@@ -1,25 +1,27 @@
-# Jellyfin2PopFeed
+# Atmosphere Sync
 
-Automatically log watched movies and TV shows to your [PopFeed](https://popfeed.social) Diary, Watched Movies/Shows and Currently Watching lists via AT Protocol. No manual steps -- finish a movie, or the last episode of a TV season, and it shows up on PopFeed with poster art, credits, and metadata.
+Share what you watch in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky or [PopFeed](https://popfeed.social). Each person on your Jellyfin server connects their own account once. After that it runs by itself: finish a movie, or the last episode of a season, and it shows up in PopFeed with poster art and credits.
+
+Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plugin.
 
 *Vibe-coded with ❤️*
 
 ## Features
 
-- **Auto-log movies** - Finish a movie (90%+), it logs to your PopFeed diary automatically
-- **Auto-log TV shows** - Starting a show adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows (season-aware via TMDb, won't move on an unaired episode)
-- **Watchlists** - Movie/Show Watchlist entries are removed automatically once you start watching
-- **Dedup by TMDb ID** - Never double-posts. Checks existing listItem records before creating a new one
-- **TMDB poster art** - Posters and backdrops are fetched from TMDb, stored as a CDN URL and uploaded as a PDS blob
-- **Credits** - Director (movies) or network/creator (TV shows) extracted from TMDb
-- **Full metadata** - Title, year, TMDb ID, IMDB ID, genres, release date, main credit, poster, backdrop
-- **Dashboard settings** - Configure handle, password, PDS host, TMDb API key from Jellyfin Dashboard; a status panel shows which of the 5 PopFeed lists were discovered
-- **Persistent config** - Settings survive page refresh, back navigation, and server restarts
-- **Global account** - One PopFeed account for your whole Jellyfin server
+- **Sign in with your Atmosphere account** - a normal sign-in on your own server (OAuth). Jellyfin never sees your password. An app password still works for servers that are only on a home network
+- **One account per Jellyfin user** - everybody on the server syncs to their own account
+- **Movies** - finish a movie (90%+) and it goes to your PopFeed Watched Movies list
+- **TV shows** - starting a show adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows (season-aware via TMDb, won't move on an unaired episode)
+- **Watchlists** - Movie and Show Watchlist entries are removed once you start watching
+- **Never double-posts** - checks existing records by TMDb ID first
+- **Keeps trying** - a movie watch that cannot be posted (server down) is queued and retried with the real watch time
+- **Stays connected** - sessions are renewed in the background, so you do not have to sign in again
+- **TMDb art and credits** - posters, backdrops, director or network
+- **Coming next** - music to [teal.fm](https://teal.fm) and books to [BookHive](https://bookhive.buzz). The permissions are asked for at the first sign-in, so these will turn on with an update, without connecting again
 
 ## What gets created
 
-The plugin creates a single `social.popfeed.feed.listItem` record on your PDS with:
+For each movie or show, one `social.popfeed.feed.listItem` record on your own account:
 
 | Field | Example |
 |-------|---------|
@@ -34,38 +36,39 @@ The plugin creates a single `social.popfeed.feed.listItem` record on your PDS wi
 | releaseDate | "2025-07-22" |
 | addedAt | 2026-08-21T23:50:10Z |
 
-The record shows up in your PopFeed lists. Tested 2026-11-30: a record written straight to your PDS does not create a "marked as watched" entry in PopFeed Activity, even with `completedAt`. PopFeed seems to create those entries only when its own server writes the record.
+The record shows up in your PopFeed lists. Tested 2026-11-30: a record written straight to your account does not create a "marked as watched" entry in PopFeed Activity, even with `completedAt`. PopFeed seems to create those entries only when its own server writes the record.
 
 ## Installation
 
-### Via Plugin Repository (Recommended)
+Needs **Jellyfin 12**. Jellyfin 10.11 servers stay on Jellyfin2PopFeed 1.3.
 
 1. In Jellyfin, go to **Dashboard > Plugins > Repositories**
 2. Click **+** and add this URL:
    ```
    https://raw.githubusercontent.com/didiermortier/jellyfin2popfeed-plugin/main/manifest.json
    ```
-3. Go to **Catalog**, find **Jellyfin2PopFeed**, click **Install**
+3. Go to **Catalog**, find **Atmosphere Sync**, click **Install**
 4. Restart Jellyfin
 
-### Manual Installation
+## Setup
 
-1. Download the DLL from the [latest release](https://github.com/didiermortier/jellyfin2popfeed-plugin/releases)
-2. Copy it to your plugins folder:
-   - Linux: `/var/lib/jellyfin/plugins/Jellyfin2PopFeed/`
-   - Docker: mount or copy into `/jellyfin/jellyfin-web/plugins/Jellyfin2PopFeed/`
-3. Restart Jellyfin
+**Server admin, once:**
 
-## Configuration
+1. Go to **Dashboard > Plugins > Atmosphere Sync**
+2. Check the **public address** of your server, for example `https://media.example.com`. It must be https without a port, and reachable from the internet: Atmosphere servers send people back to it after they sign in. Leave it empty if your server is only on your home network; people then connect with an app password
+3. Optional: a **TMDb API key** for posters and credits (free at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api))
+4. Click **Save**. The page checks that the address works
+5. Send the **Connect link** to the people on your server
 
-1. Go to **Dashboard > Plugins > Jellyfin2PopFeed**
-2. Enter your **AT Protocol Handle** (e.g., `user.bsky.social` or `user.popfeed.social`)
-3. Enter your **Password** (Bluesky App Password or PDS password)
-4. Set **PDS Host** to `popfeed.social` (or your PDS)
-5. **TMDB API Key** (optional but recommended): Get a free key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api). Required for poster images and director names.
-6. Click **Authenticate & Save** -- the plugin discovers all 5 PopFeed lists automatically (Watched Movies, Currently Watching Shows, Watched Shows, Movie Watchlist, Show Watchlist)
-7. Click **Test Connection** to verify
-8. Toggle **Auto-log watched movies** and **Auto-log TV shows** on or off independently
+**Everybody, once:**
+
+1. Open the Connect link (`https://your-server/AtmosphereSync/Connect`) and sign in to Jellyfin if asked
+2. Type your handle, for example `alice.bsky.social`, and click **Connect**
+3. Approve on your own Atmosphere server. That is it
+
+If you have never opened PopFeed, open [popfeed.social](https://popfeed.social) once so it creates your lists.
+
+**Updating from Jellyfin2PopFeed 1.x:** your settings and the account move over by themselves. The old account goes to the first administrator and keeps working with its app password. Click **Manage your account** and **Connect** once to switch it to the normal sign-in.
 
 ## Troubleshooting
 
@@ -73,39 +76,37 @@ The record shows up in your PopFeed lists. Tested 2026-11-30: a record written s
 Clear the plugin cache and reinstall:
 ```bash
 sudo systemctl stop jellyfin
-sudo rm -rf /var/lib/jellyfin/plugins/Jellyfin2PopFeed/
+sudo rm -rf /var/lib/jellyfin/plugins/AtmosphereSync*/
 sudo systemctl start jellyfin
 ```
 Then re-add the repository URL and install again.
 
-**Plugin not showing up in Catalog:**
-Remove the repository and add it again to refresh the manifest.
+**The Connect button is missing:** the server has no working public https address. Set it on the admin page, or use an app password.
 
-**Poster images not showing:**
-Make sure you entered a valid TMDb API Key. The plugin fetches posters from TMDb's API.
+**"Connection ended":** the account was signed out on the Atmosphere server, or not used for months. Open the Connect page and click **Connect** again. Nothing already posted is lost.
+
+**Poster images not showing:** make sure the TMDb API key is valid.
 
 ## How It Works
 
 1. A playback session ends in Jellyfin
-2. For a movie, the plugin checks it was watched to **90%+** completion (matches Jellyfin's own max-resume threshold). For a TV show, starting it adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows
-3. It looks up the item's metadata (title, year, TMDb ID, genres)
-4. If a TMDb API key is set, it fetches poster URL, backdrop URL, IMDB ID, and director or network from TMDb
-5. It queries your PDS for existing `social.popfeed.feed.listItem` records with the same TMDb ID
-6. If no match is found, it creates a `social.popfeed.feed.listItem` via `com.atproto.repo.createRecord`; if the item was on a watchlist, that entry is removed
-7. The item appears in your PopFeed Diary and the matching library list.
+2. For a movie, the plugin checks it was watched to **90%+** (Jellyfin's own resume threshold). For a TV show, starting it adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows
+3. For each user in the session who has connected an account, it looks up the item (title, year, TMDb ID, genres) and, with a TMDb key, the poster, IMDb ID and director or network
+4. It checks that user's account for a record with the same TMDb ID
+5. If there is none, it creates a `social.popfeed.feed.listItem`; if the item was on a watchlist, that entry is removed
 
 ## Building from Source
 
 ```bash
-# Install .NET 9.0 SDK, then:
+# Install the .NET 10 SDK, then:
 git clone https://github.com/didiermortier/jellyfin2popfeed-plugin.git
 cd jellyfin2popfeed-plugin
-dotnet build Jellyfin.Plugin.Jellyfin2PopFeed/Jellyfin.Plugin.Jellyfin2PopFeed.csproj
+dotnet build Jellyfin.Plugin.AtmosphereSync/Jellyfin.Plugin.AtmosphereSync.csproj -c Release
 ```
 
 ## PopFeed Lexicon
 
-This plugin writes to the `social.popfeed.feed.listItem` collection. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
+Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
 
 ## Roadmap
 
@@ -116,13 +117,18 @@ This plugin writes to the `social.popfeed.feed.listItem` collection. For more de
 - [x] Director/network/creator credit from TMDb
 - [x] Duplicate detection by TMDb ID
 - [x] Dashboard settings with persistent config
-- [ ] Music album support
+- [x] Sign in with OAuth, one account per Jellyfin user (2.0)
+- [x] Retry queue for movie watches (1.3)
+- [ ] Music to teal.fm (2.1)
+- [ ] Books and audiobooks to BookHive and PopFeed (2.2)
+- [ ] Retry queue for TV shows
 - [ ] Customizable log text
 
 ## Version History
 
 | Version | Changes |
 |---------|---------|
+| 2.0.0 | Renamed to Atmosphere Sync. Sign in with your Atmosphere account (OAuth), one account per Jellyfin user, new admin page and a Connect page for every user, sessions renewed in the background. Needs Jellyfin 12. 1.x settings and the queue move over by themselves. |
 | 1.3.0 | A movie watch that cannot be posted (PDS down, login expired) is kept in a small queue file and retried every few minutes, with the real watch time. It waits up to 14 days. Movies only. TV shows are not queued yet. |
 | 1.2.3 | Watched movies and finished shows now carry `completedAt`, the way the PopFeed app writes them. This fills the PopFeed Diary date. It does not create "marked as watched" entries in PopFeed Activity: those need PopFeed's own server to write the record. |
 | 1.2.2 | Plugin settings routes now need an admin account. Duplicate checks accept ids stored as JSON numbers (a record from another tool no longer stops a post). Test Connection refreshes an expired token instead of reporting a false failure. |

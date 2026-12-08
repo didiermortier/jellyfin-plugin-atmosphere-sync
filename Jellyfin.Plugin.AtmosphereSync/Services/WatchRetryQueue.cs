@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
-namespace Jellyfin.Plugin.Jellyfin2PopFeed.Services;
+namespace Jellyfin.Plugin.AtmosphereSync.Services;
 
 /// <summary>
 /// A finished movie that could not be written to the PDS yet. Holds everything needed to
@@ -14,6 +14,10 @@ namespace Jellyfin.Plugin.Jellyfin2PopFeed.Services;
 public class PendingMovieWatch
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>The Jellyfin user who watched it. Empty in queues written by 1.3 (see AssignOwnerless).</summary>
+    public Guid JellyfinUserId { get; set; }
+
     public string Title { get; set; } = string.Empty;
     public int? Year { get; set; }
     public string TmdbId { get; set; } = string.Empty;
@@ -81,7 +85,8 @@ public class WatchRetryQueue
         lock (_lock)
         {
             var items = Load();
-            if (items.Any(i => string.Equals(i.TmdbId, watch.TmdbId, StringComparison.OrdinalIgnoreCase)))
+            if (items.Any(i => i.JellyfinUserId == watch.JellyfinUserId &&
+                               string.Equals(i.TmdbId, watch.TmdbId, StringComparison.OrdinalIgnoreCase)))
             {
                 _logger.LogInformation("{Title} is already waiting in the retry queue", watch.Title);
                 return false;
@@ -97,7 +102,7 @@ public class WatchRetryQueue
             watch.NextAttemptAt = _clock().AddMinutes(BackoffMinutes[0]);
             items.Add(watch);
             Save(items);
-            _logger.LogWarning("Could not post {Title} to PopFeed. Queued for retry ({Count} waiting)", watch.Title, items.Count);
+            _logger.LogWarning("Could not post {Title} yet. Queued for retry ({Count} waiting)", watch.Title, items.Count);
             return true;
         }
     }
@@ -120,6 +125,25 @@ public class WatchRetryQueue
             }
 
             return items.Where(i => i.NextAttemptAt <= now).OrderBy(i => i.WatchedAt).ToList();
+        }
+    }
+
+    /// <summary>Watches waiting for one user.</summary>
+    public int CountFor(Guid jellyfinUserId)
+    {
+        lock (_lock) return Load().Count(i => i.JellyfinUserId == jellyfinUserId);
+    }
+
+    /// <summary>1.3 queued watches without an owner. Gives them to the user the old account moved to.</summary>
+    public void AssignOwnerless(Guid jellyfinUserId)
+    {
+        lock (_lock)
+        {
+            var items = Load();
+            var ownerless = items.Where(i => i.JellyfinUserId == Guid.Empty).ToList();
+            if (ownerless.Count == 0) return;
+            foreach (var i in ownerless) i.JellyfinUserId = jellyfinUserId;
+            Save(items);
         }
     }
 
