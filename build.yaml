@@ -1,7 +1,7 @@
 ---
 name: "Atmosphere Sync"
 guid: "5f3e8a1c-2b7d-4e9f-a6c3-d1e4f8a2b9c5"
-version: "2.1.0.0"
+version: "2.2.0.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 owner: "didiermortier"
@@ -11,11 +11,14 @@ description: >
   the one they use for Bluesky, Eurosky or PopFeed. Each Jellyfin user connects once
   with a normal Atmosphere sign-in (OAuth) or an app password, and it runs by itself.
   Movies and TV shows go to PopFeed lists, with poster art and credits from TMDb.
+  Music goes to teal.fm, audiobooks to BookHive.
 category: "General"
 artifacts:
   - "Jellyfin.Plugin.AtmosphereSync.dll"
 changelog: >
-  v2.1.0 - Music: songs you play in Jellyfin go to teal.fm, with now playing while you
+  v2.2.0 - Audiobooks: a book you listen to in Jellyfin shows on BookHive as reading, with
+  your progress, and as finished at 95%. On by default, each user can switch it off.
+  No new sign-in needed. v2.1.0 - Music: songs you play in Jellyfin go to teal.fm, with now playing while you
   listen. Both on by default, each user can switch them off. No new sign-in needed.
   v2.0.0 - Jellyfin2PopFeed is now Atmosphere Sync. Sign in with your Atmosphere account
   (OAuth) instead of an app password, one account per Jellyfin user, a new settings page

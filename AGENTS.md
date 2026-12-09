@@ -1,6 +1,6 @@
 # Atmosphere Sync plugin - repo rules
 
-C# / .NET 10 Jellyfin plugin (targets Jellyfin 12.x, built against Jellyfin.Controller 12.0.0). Formerly Jellyfin2PopFeed. Syncs what each Jellyfin user watches to their own Atmosphere (AT Protocol) account; today movies and TV shows to PopFeed. Public repo, owner `didiermortier`.
+C# / .NET 10 Jellyfin plugin (targets Jellyfin 12.x, built against Jellyfin.Controller 12.0.0). Formerly Jellyfin2PopFeed. Syncs what each Jellyfin user watches to their own Atmosphere (AT Protocol) account: movies and TV shows to PopFeed, music to teal.fm, audiobooks to BookHive. Public repo, owner `didiermortier`.
 
 ## Work
 

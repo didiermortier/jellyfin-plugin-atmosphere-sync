@@ -1,6 +1,6 @@
 # Atmosphere Sync
 
-Share what you watch and hear in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky, [PopFeed](https://popfeed.social) or [teal.fm](https://teal.fm). Each person on your Jellyfin server connects their own account once. After that it runs by itself: finish a movie, or the last episode of a season, and it shows up in PopFeed with poster art and credits. Play a song and it shows up on teal.fm.
+Share what you watch and hear in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky, [PopFeed](https://popfeed.social), [teal.fm](https://teal.fm) or [BookHive](https://bookhive.buzz). Each person on your Jellyfin server connects their own account once. After that it runs by itself: finish a movie, or the last episode of a season, and it shows up in PopFeed with poster art and credits. Play a song and it shows up on teal.fm. Listen to an audiobook and BookHive shows you reading it.
 
 Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plugin.
 
@@ -18,9 +18,11 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 - **Stays connected** - sessions are renewed in the background, so you do not have to sign in again
 - **TMDb art and credits** - posters, backdrops, director or network
 - **Music** - songs go to [teal.fm](https://teal.fm) once you have heard half of them (up to 4 minutes; short songs all the way), teal.fm's own rule. While you listen, teal.fm shows what is playing. Each user can switch music or now playing off. Failed plays are queued and retried
-- **Coming next** - books to [BookHive](https://bookhive.buzz). The permission is asked for at the first sign-in, so it will turn on with an update, without connecting again
+- **Audiobooks** - 5 minutes into a book it shows as reading on [BookHive](https://bookhive.buzz), with your progress each time you stop, and as finished at 95%. A book you already have in BookHive is updated, not added twice, and your stars, review and lists stay. Each user can switch it off. Needs a Jellyfin library of type Books. Books BookHive cannot find are skipped, and you see that in your activity
 
 ## What gets created
+
+**Audiobooks:** one `buzz.bookhive.book` per book (BookHive's catalog id, title, authors, status reading or finished, start and finish dates, percent heard), updated in place.
 
 **Music:** one `fm.teal.feed.play` per song heard (track, artists, album, length, MusicBrainz IDs when Jellyfin has them, start time), and `fm.teal.actor.status` for now playing. The records name Jellyfin (`https://jellyfin.org`) as the music service; your server's address is never published.
 
@@ -102,6 +104,8 @@ Movies and TV:
 
 Music: when a song starts, the plugin sets your teal.fm now playing, which ends by itself shortly after the song would. When it stops, it checks how long you listened. Heard enough, it writes a play with the time you started it. About 20 seconds after the last song, now playing is cleared. Audiobooks are not sent to teal.fm.
 
+Audiobooks: when you stop listening, the plugin works out how far in you are. Past 5 minutes it looks the book up in BookHive's public catalog (by ISBN when Jellyfin has one, otherwise title and author), finds your own record of that book or makes one, and sets reading and the percent. At 95% it sets finished. A book marked finished is left alone after that. If your server cannot be reached, the progress is kept and sent later.
+
 ## Building from Source
 
 ```bash
@@ -127,7 +131,8 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For mor
 - [x] Sign in with OAuth, one account per Jellyfin user (2.0)
 - [x] Retry queue for movie watches (1.3)
 - [x] Music to teal.fm, with now playing (2.1)
-- [ ] Books and audiobooks to BookHive and PopFeed (2.2)
+- [x] Audiobooks to BookHive (2.2)
+- [ ] E-books read in Jellyfin
 - [ ] Retry queue for TV shows
 - [ ] Customizable log text
 
@@ -135,6 +140,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For mor
 
 | Version | Changes |
 |---------|---------|
+| 2.2.0 | Audiobooks to BookHive: reading after 5 minutes with your progress, finished at 95%. Existing BookHive books are updated, not duplicated. On by default, a switch per user. No new sign-in needed. |
 | 2.1.0 | Music to teal.fm: plays once you have heard half a song (up to 4 minutes), now playing while you listen. Both on by default, switches per user on the Connect page. Failed plays are retried. No new sign-in needed. |
 | 2.0.0 | Renamed to Atmosphere Sync. Sign in with your Atmosphere account (OAuth), one account per Jellyfin user, new admin page and a Connect page for every user, sessions renewed in the background. Needs Jellyfin 12. 1.x settings and the queue move over by themselves. |
 | 1.3.0 | A movie watch that cannot be posted (PDS down, login expired) is kept in a small queue file and retried every few minutes, with the real watch time. It waits up to 14 days. Movies only. TV shows are not queued yet. |

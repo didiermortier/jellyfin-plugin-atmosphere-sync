@@ -11,8 +11,7 @@ namespace Jellyfin.Plugin.AtmosphereSync.Services;
 
 /// <summary>
 /// The background loop that lets users forget about the plugin. Every few minutes it retries watches
-/// and plays
-/// that failed to post; every few hours it renews idle sessions so they never expire. On the first
+/// plays and book progress that failed to post; every few hours it renews idle sessions so they never expire. On the first
 /// pass it also moves a 1.x account to its new owner.
 /// </summary>
 public class WatchRetryService : IHostedService, IDisposable
@@ -27,6 +26,8 @@ public class WatchRetryService : IHostedService, IDisposable
     private readonly WatchRetryQueue _queue;
     private readonly PdsClient _pds;
     private readonly MusicService _music;
+    private readonly BookService _books;
+    private readonly ILibraryManager _library;
     private readonly ILogger<WatchRetryService> _logger;
     private CancellationTokenSource? _cts;
     private Task? _loop;
@@ -39,6 +40,8 @@ public class WatchRetryService : IHostedService, IDisposable
         WatchRetryQueue queue,
         PdsClient pds,
         MusicService music,
+        BookService books,
+        ILibraryManager library,
         ILogger<WatchRetryService> logger)
     {
         _scopeFactory = scopeFactory;
@@ -47,6 +50,8 @@ public class WatchRetryService : IHostedService, IDisposable
         _queue = queue;
         _pds = pds;
         _music = music;
+        _books = books;
+        _library = library;
         _logger = logger;
     }
 
@@ -96,6 +101,15 @@ public class WatchRetryService : IHostedService, IDisposable
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _logger.LogError(ex, "Error while retrying queued plays");
+                }
+
+                try
+                {
+                    await _books.RetryUnsentAsync(id => _library.GetItemById(id) as MediaBrowser.Controller.Entities.AudioBook, token);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Error while retrying book progress");
                 }
 
                 if (DateTime.UtcNow - _lastKeepAlive > KeepAliveInterval)
