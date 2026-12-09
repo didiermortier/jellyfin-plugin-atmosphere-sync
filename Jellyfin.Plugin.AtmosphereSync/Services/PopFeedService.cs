@@ -22,7 +22,8 @@ public class PopFeedService : IPopFeedService
 {
     private static readonly TimeSpan ListRecheck = TimeSpan.FromHours(1);
 
-    /// <summary>A movie finished again within this time is the same viewing (a replayed ending, a second stop event).</summary>
+    /// <summary>A movie finished again within this time is the same viewing (a replayed ending, a second stop event),
+    /// unless the user started it again from the beginning in between (see FreshStarts).</summary>
     public static readonly TimeSpan SameViewing = TimeSpan.FromHours(12);
 
     private readonly PopFeedRepository _repo;
@@ -89,7 +90,7 @@ public class PopFeedService : IPopFeedService
 
         var now = DateTime.UtcNow;
         var history = await _repo.MovieHistoryAsync(a, tmdbId);
-        if (history.Completed && history.LastWatched is { } last && now - last < SameViewing)
+        if (history.Completed && history.LastWatched is { } last && now - last < SameViewing && !FreshStarts.StartedSince(userId, item.Id, last))
         {
             _logger.LogInformation("{Title} was logged for {Handle} at {Last:u}, same viewing, skipping", item.Name, a.Handle, last);
             return;
@@ -296,7 +297,7 @@ public class PopFeedService : IPopFeedService
         };
 
         var history = await _repo.EpisodeHistoryAsync(a, watch);
-        if (history.Completed && history.LastWatched is { } last && now - last < SameViewing)
+        if (history.Completed && history.LastWatched is { } last && now - last < SameViewing && !FreshStarts.StartedSince(a.JellyfinUserId, episode.Id, last))
         {
             _logger.LogInformation("{Episode} was logged for {Handle} at {Last:u}, same viewing, skipping", watch.Label, a.Handle, last);
             return;

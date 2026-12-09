@@ -91,9 +91,17 @@ public class PlaybackMonitorService : IHostedService, IDisposable
                 return;
             }
 
-            if (e.Item is not Episode) return;
+            if (e.Item is not Episode && e.Item is not Movie) return;
+
+            var length = e.Item.RunTimeTicks ?? 0;
+            var fromBeginning = FreshStarts.IsFromBeginning(SanePosition(e.PlaybackPositionTicks, length), length);
             foreach (var userId in ConnectedUsers(e))
-                await RunAsync(s => s.OnTvPlaybackDetectedAsync(userId, e.Item, isFinished: false));
+            {
+                // Lets a same-day rewatch count (see FreshStarts).
+                if (fromBeginning) FreshStarts.Note(userId, e.Item.Id);
+                if (e.Item is Episode)
+                    await RunAsync(s => s.OnTvPlaybackDetectedAsync(userId, e.Item, isFinished: false));
+            }
         }
         catch (Exception ex)
         {
