@@ -10,8 +10,8 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 
 - **Sign in with your Atmosphere account** - a normal sign-in on your own server (OAuth). Jellyfin never sees your password. An app password still works for servers that are only on a home network
 - **One account per Jellyfin user** - everybody on the server syncs to their own account
-- **Movies** - finish a movie (90%+) and it goes to your PopFeed Watched Movies list
-- **TV shows** - starting a show adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows (season-aware via TMDb, won't move on an unaired episode)
+- **Movies** - finish a movie (90%+) and it goes to your PopFeed diary and Watched Movies list. Watch it again another day and it is logged again as a rewatch
+- **TV shows** - every episode you finish goes to your PopFeed diary and is ticked off on the show, like the PopFeed app does it; watch it again and it is logged as a rewatch. Starting a show adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows (season-aware via TMDb, won't move on an unaired episode). Moves keep the episodes already ticked off
 - **Watchlists** - Movie and Show Watchlist entries are removed once you start watching
 - **Never double-posts** - checks existing records by TMDb ID first
 - **Keeps trying** - a movie watch that cannot be posted (server down) is queued and retried with the real watch time
@@ -26,6 +26,12 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 
 **Music:** one `fm.teal.feed.play` per song heard (track, artists, album, length, MusicBrainz IDs when Jellyfin has them, start time), and `fm.teal.actor.status` for now playing. The records name Jellyfin (`https://jellyfin.org`) as the music service; your server's address is never published.
 
+**Movies:** each viewing is one `social.popfeed.feed.log` record (date watched, `isRevisit` for a rewatch), the way the PopFeed app writes it. The first viewing also adds the movie to Watched Movies, with `sourceLogUri` pointing at that log. Finishing a movie again within 12 hours counts as the same viewing, unless you started it again from the beginning (then it is a rewatch, also on the same day). The same goes for episodes. A movie added to Watched Movies has no `completedAt`, because PopFeed's diary would show it a second time next to the log.
+
+**TV episodes:** each finished episode is one `social.popfeed.feed.log` record (`creativeWorkType: tv_episode`, with the episode's TMDb id, season and episode number and the series' TMDb id, `isRevisit` for a rewatch). The episode is also added to `watchedEpisodes` on the show's list item, which then points at the log with `sourceLogUri`. That update only goes through if nobody changed the item in between (`swapRecord`); if the PopFeed app did, the plugin reads it again and adds the episode to that. Failed episodes are queued and retried, like movies.
+
+**Episodes you watched before 2.3:** run Dashboard > Scheduled Tasks > Atmosphere Sync > *Fill in watched TV episodes on PopFeed* once. For the shows already in your PopFeed TV lists, it ticks off every episode Jellyfin marks as played. It only adds: no diary entries (the real dates are not known), no new shows, nothing removed. It is safe to run again.
+
 **Movies and TV:** for each movie or show, one `social.popfeed.feed.listItem` record on your own account:
 
 | Field | Example |
@@ -36,10 +42,12 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 | listType | "watched_movies" |
 | posterUrl | https://image.tmdb.org/t/p/original/....jpg |
 | mainCredit | "Matt Shakman" |
-| mainCreditRole | "Directed by" |
+| mainCreditRole | "director" (TV: "network") |
 | genres | ["Science Fiction", "Adventure"] |
-| releaseDate | "2025-07-22" |
+| releaseDate | "2025-07-22T00:00:00.000Z" |
 | addedAt | 2026-08-21T23:50:10Z |
+| watchedEpisodes (TV) | [{"tmdbId": "9001", "seasonNumber": 1, "episodeNumber": 1}] |
+| sourceLogUri | at://did:plc:.../social.popfeed.feed.log/3n47... |
 
 The record shows up in your PopFeed lists. Tested 2026-11-30: a record written straight to your account does not create a "marked as watched" entry in PopFeed Activity, even with `completedAt`. PopFeed seems to create those entries only when its own server writes the record.
 
@@ -117,7 +125,7 @@ dotnet build Jellyfin.Plugin.AtmosphereSync/Jellyfin.Plugin.AtmosphereSync.cspro
 
 ## PopFeed Lexicon
 
-Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
+Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and each movie or episode viewing to `social.popfeed.feed.log`. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
 
 ## Roadmap
 
@@ -130,16 +138,19 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For mor
 - [x] Dashboard settings with persistent config
 - [x] Sign in with OAuth, one account per Jellyfin user (2.0)
 - [x] Retry queue for movie watches (1.3)
+- [x] Movie rewatches as their own diary entries
+- [x] TV episodes as their own diary entries
 - [x] Music to teal.fm, with now playing (2.1)
 - [x] Audiobooks to BookHive (2.2)
 - [ ] E-books read in Jellyfin
-- [ ] Retry queue for TV shows
+- [x] Retry queue for TV episodes
 - [ ] Customizable log text
 
 ## Version History
 
 | Version | Changes |
 |---------|---------|
+| 2.3.0 | PopFeed diary: every movie and TV episode you finish is a diary entry, and watching again counts as a rewatch. Episodes are ticked off on the show, like in the PopFeed app. A scheduled task (Atmosphere Sync > Fill in watched TV episodes on PopFeed, run by hand) ticks off the episodes you watched before. New list items use PopFeed's own date and credit formats. No new sign-in needed. |
 | 2.2.0 | Audiobooks to BookHive: reading after 5 minutes with your progress, finished at 95%. Existing BookHive books are updated, not duplicated. On by default, a switch per user. No new sign-in needed. |
 | 2.1.0 | Music to teal.fm: plays once you have heard half a song (up to 4 minutes), now playing while you listen. Both on by default, switches per user on the Connect page. Failed plays are retried. No new sign-in needed. |
 | 2.0.0 | Renamed to Atmosphere Sync. Sign in with your Atmosphere account (OAuth), one account per Jellyfin user, new admin page and a Connect page for every user, sessions renewed in the background. Needs Jellyfin 12. 1.x settings and the queue move over by themselves. |

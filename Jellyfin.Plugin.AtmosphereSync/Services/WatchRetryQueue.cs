@@ -26,8 +26,14 @@ public class PendingMovieWatch : IQueuedItem
     public string? BackdropUrl { get; set; }
     public string? ImdbId { get; set; }
 
-    /// <summary>When the user finished the movie (UTC). Becomes addedAt and completedAt.</summary>
+    /// <summary>When the user finished the movie (UTC). Becomes the list item's addedAt and the log's date.</summary>
     public DateTime WatchedAt { get; set; }
+
+    /// <summary>Record key of this viewing's social.popfeed.feed.log, fixed before the first try. Null in queues from before 2.3.</summary>
+    public string? LogRkey { get; set; }
+
+    /// <summary>Whether the movie was already in Watched Movies when it was finished (a rewatch).</summary>
+    public bool IsRevisit { get; set; }
 
     public int Attempts { get; set; }
     public DateTime NextAttemptAt { get; set; }
@@ -35,8 +41,9 @@ public class PendingMovieWatch : IQueuedItem
     [JsonIgnore]
     public DateTime HappenedAt => WatchedAt;
 
+    /// <summary>One viewing per movie per day; a rewatch on another day is its own item.</summary>
     [JsonIgnore]
-    public string DedupKey => TmdbId;
+    public string DedupKey => $"{TmdbId}@{WatchedAt:yyyy-MM-dd}";
 
     [JsonIgnore]
     public string Label => Title;

@@ -94,13 +94,13 @@ public class TmdbService
             {
                 var firstNetwork = networks[0];
                 mainCredit = firstNetwork.TryGetProperty("name", out var n) ? n.GetString() : null;
-                mainCreditRole = "Network";
+                mainCreditRole = "network";
             }
             else if (json.TryGetProperty("created_by", out var creators) && creators.GetArrayLength() > 0)
             {
                 var firstCreator = creators[0];
                 mainCredit = firstCreator.TryGetProperty("name", out var c) ? c.GetString() : null;
-                mainCreditRole = "Creator";
+                mainCreditRole = "creator";
             }
 
             return new TmdbTvShowResult
@@ -134,8 +134,10 @@ public class TmdbService
                 foreach (var ep in episodes.EnumerateArray())
                 {
                     var epNum = ep.TryGetProperty("episode_number", out var en) ? en.GetInt32() : 0;
-                    var airDate = ep.TryGetProperty("air_date", out var ad) ? ad.GetString() : null;
-                    result.Episodes.Add(new TmdbEpisodeInfo { EpisodeNumber = epNum, AirDate = airDate });
+                    var airDate = ep.TryGetProperty("air_date", out var ad) && ad.ValueKind == JsonValueKind.String ? ad.GetString() : null;
+                    var id = ep.TryGetProperty("id", out var eid) && eid.ValueKind == JsonValueKind.Number ? eid.GetRawText() : null;
+                    var name = ep.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() : null;
+                    result.Episodes.Add(new TmdbEpisodeInfo { EpisodeNumber = epNum, AirDate = airDate, TmdbId = id, Name = name });
                 }
             }
 
