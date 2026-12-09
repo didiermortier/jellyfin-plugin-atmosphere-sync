@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.AtmosphereSync.Atproto;
 using Jellyfin.Plugin.AtmosphereSync.Configuration;
@@ -94,10 +95,52 @@ public class PopFeedRepository
         if (!string.IsNullOrEmpty(w.Director))
         {
             log["mainCredit"] = w.Director;
-            log["mainCreditRole"] = "Directed by";
+            log["mainCreditRole"] = "director";
         }
         if (posterBlob != null) log["poster"] = posterBlob;
 
+        return await CreateLogAsync(a, rkey, log, w.Title);
+    }
+
+    /// <summary>
+    /// One watched episode (creativeWorkType tv_episode), shaped like the PopFeed app's own episode logs:
+    /// the episode's TMDb id, season and episode numbers and the series' TMDb id; the network as main credit.
+    /// </summary>
+    public async Task<bool> WriteEpisodeLogAsync(AtmosphereAccount a, PendingEpisodeWatch w, string? network, string? networkRole, Dictionary<string, object>? posterBlob)
+    {
+        var identifiers = new Dictionary<string, object>
+        {
+            ["seasonNumber"] = w.SeasonNumber,
+            ["episodeNumber"] = w.EpisodeNumber,
+            ["tmdbTvSeriesId"] = w.SeriesTmdbId
+        };
+        if (!string.IsNullOrEmpty(w.EpisodeTmdbId)) identifiers["tmdbId"] = w.EpisodeTmdbId;
+
+        var log = new Dictionary<string, object>
+        {
+            ["$type"] = LogCollection,
+            ["creativeWorkType"] = "tv_episode",
+            ["identifiers"] = identifiers,
+            ["title"] = w.LogTitle,
+            ["experiencedOn"] = w.WatchedAt.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["isRevisit"] = w.IsRevisit,
+            ["createdAt"] = Timestamp(w.WatchedAt)
+        };
+        if (!string.IsNullOrEmpty(w.AirDate)) log["releaseDate"] = w.AirDate;
+        if (w.Genres != null && w.Genres.Count > 0) log["genres"] = w.Genres;
+        if (!string.IsNullOrEmpty(network))
+        {
+            log["mainCredit"] = network;
+            log["mainCreditRole"] = networkRole ?? "network";
+        }
+        if (posterBlob != null) log["poster"] = posterBlob;
+
+        return await CreateLogAsync(a, w.LogRkey, log, w.LogTitle);
+    }
+
+    /// <summary>Creates a log under a fixed key. A key that is already there is a write that landed earlier.</summary>
+    private async Task<bool> CreateLogAsync(AtmosphereAccount a, string rkey, Dictionary<string, object> log, string label)
+    {
         var resp = await _pds.PostJsonAsync(a.JellyfinUserId, "com.atproto.repo.createRecord",
             new { repo = a.Did, collection = LogCollection, rkey, record = log });
         if (resp.Ok) return true;
@@ -105,7 +148,7 @@ public class PopFeedRepository
         // No answer at all: nothing to learn now. An answer: the record may be there from an earlier try.
         if (resp.Status != 0 && await RecordExistsAsync(a, LogCollection, rkey) == true) return true;
 
-        _logger.LogError("Writing the PopFeed log of {Title} for {Handle} failed: {Status} {Body}", w.Title, a.Handle, resp.Status, resp.Body);
+        _logger.LogError("Writing the PopFeed log of {Title} for {Handle} failed: {Status} {Body}", label, a.Handle, resp.Status, resp.Body);
         return false;
     }
 
@@ -163,12 +206,12 @@ public class PopFeedRepository
             // The PopFeed app writes completedAt for every watched title.
             ["completedAt"] = now
         };
-        if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = releaseDate;
+        if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = ListDate(releaseDate);
         if (genres != null && genres.Count > 0) item["genres"] = genres;
         if (!string.IsNullOrEmpty(director))
         {
             item["mainCredit"] = director;
-            item["mainCreditRole"] = "Directed by";
+            item["mainCreditRole"] = "director";
         }
         if (!string.IsNullOrEmpty(posterUrl)) item["posterUrl"] = posterUrl;
         if (!string.IsNullOrEmpty(backdropUrl)) item["backdropUrl"] = backdropUrl;
@@ -235,6 +278,77 @@ public class PopFeedRepository
         return match != null && match.Value.TryGetProperty("uri", out var u) ? u.GetString() : null;
     }
 
+    /// <summary>
+    /// The show's items in the two TV lists, read whole (with cid) so an update or a move keeps
+    /// every field, the watchedEpisodes the PopFeed app keeps too. Completed is false when the PDS could not be read.
+    /// </summary>
+    public async Task<(bool Completed, ShowItem? Current, ShowItem? Watched)> FindShowAsync(AtmosphereAccount a, string tmdbId)
+    {
+        ShowItem? current = null, watched = null;
+        var read = await ScanAsync(a, ListItemCollection, record =>
+        {
+            if (!record.TryGetProperty("value", out var v) || !SameTmdbId(v, tmdbId)) return;
+            var listUri = v.TryGetProperty("listUri", out var lu) ? ReadString(lu) : null;
+            if (listUri == null) return;
+            if (listUri == a.CurrentlyWatchingTvShowsListUri) current ??= ShowItem.From(record);
+            else if (listUri == a.WatchedTvShowsListUri) watched ??= ShowItem.From(record);
+        });
+        return read ? (true, current, watched) : (false, null, null);
+    }
+
+    /// <summary>
+    /// The show's list items plus what the logs say about one episode: seen before (in watchedEpisodes
+    /// or an earlier log) and when it was last logged. <paramref name="ownRkey"/> is this viewing's own log, ignored.
+    /// </summary>
+    public async Task<EpisodeHistory> EpisodeHistoryAsync(AtmosphereAccount a, PendingEpisodeWatch w, string? ownRkey = null)
+    {
+        var (found, current, watched) = await FindShowAsync(a, w.SeriesTmdbId);
+        if (!found) return new EpisodeHistory();
+
+        var history = new EpisodeHistory
+        {
+            Current = current,
+            Watched = watched,
+            SeenBefore = (current?.HasEpisode(w.SeasonNumber, w.EpisodeNumber) ?? false) ||
+                         (watched?.HasEpisode(w.SeasonNumber, w.EpisodeNumber) ?? false)
+        };
+
+        var logsRead = await ScanAsync(a, LogCollection, record =>
+        {
+            if (!record.TryGetProperty("value", out var v)) return;
+            if (ownRkey != null && record.TryGetProperty("uri", out var u) && (u.GetString() ?? string.Empty).EndsWith("/" + ownRkey, StringComparison.Ordinal)) return;
+            if (!v.TryGetProperty("creativeWorkType", out var t) || ReadString(t) != "tv_episode") return;
+            if (!v.TryGetProperty("identifiers", out var ids)) return;
+            if (!ids.TryGetProperty("tmdbTvSeriesId", out var sid) || ReadString(sid) != w.SeriesTmdbId) return;
+            if (!ids.TryGetProperty("seasonNumber", out var s) || ReadString(s) != w.SeasonNumber.ToString(CultureInfo.InvariantCulture)) return;
+            if (!ids.TryGetProperty("episodeNumber", out var e) || ReadString(e) != w.EpisodeNumber.ToString(CultureInfo.InvariantCulture)) return;
+
+            history.SeenBefore = true;
+            if (v.TryGetProperty("createdAt", out var c) && DateTime.TryParse(ReadString(c), CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at) &&
+                (history.LastWatched == null || at > history.LastWatched))
+                history.LastWatched = at;
+        });
+        history.Completed = logsRead;
+        return history;
+    }
+
+    /// <summary>
+    /// Replaces a list item, but only if it is still the version that was read (swapRecord). Conflict = changed
+    /// in between (by the PopFeed app, say): read it again and redo the change instead of overwriting.
+    /// </summary>
+    public async Task<(bool Ok, bool Conflict)> PutListItemAsync(AtmosphereAccount a, ShowItem item, JsonObject value)
+    {
+        var resp = await _pds.PostJsonAsync(a.JellyfinUserId, "com.atproto.repo.putRecord",
+            new { repo = a.Did, collection = ListItemCollection, rkey = item.Rkey, record = value, swapRecord = item.Cid });
+        if (resp.Ok) return (true, false);
+        var conflict = resp.Body.Contains("InvalidSwap", StringComparison.Ordinal);
+        if (!conflict) _logger.LogError("Updating {Uri} for {Handle} failed: {Status} {Body}", item.Uri, a.Handle, resp.Status, resp.Body);
+        return (false, conflict);
+    }
+
+    public Task<bool> CreateListItemAsync(AtmosphereAccount a, JsonObject value) => CreateRecordAsync(a, ListItemCollection, value);
+
     public async Task<bool> CreateTvShowListItemAsync(
         AtmosphereAccount a,
         string listUri,
@@ -248,7 +362,9 @@ public class PopFeedRepository
         string? mainCreditRole,
         string? posterUrl,
         string? backdropUrl,
-        Dictionary<string, object>? posterBlob)
+        Dictionary<string, object>? posterBlob,
+        List<object>? watchedEpisodes = null,
+        string? sourceLogUri = null)
     {
         var identifiers = new Dictionary<string, object>();
         if (!string.IsNullOrEmpty(tmdbId)) identifiers["tmdbId"] = tmdbId;
@@ -265,9 +381,12 @@ public class PopFeedRepository
             ["listType"] = listType,
             ["addedAt"] = now
         };
-        // A finished show (watched list) gets completedAt like the app writes it. Currently watching does not.
+        // A finished show (watched list) gets completedAt like the app writes it; currently watching gets startedAt.
         if (listType == "watched_tv_shows") item["completedAt"] = now;
-        if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = releaseDate;
+        else item["startedAt"] = now;
+        if (watchedEpisodes != null && watchedEpisodes.Count > 0) item["watchedEpisodes"] = watchedEpisodes;
+        if (!string.IsNullOrEmpty(sourceLogUri)) item["sourceLogUri"] = sourceLogUri;
+        if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = ListDate(releaseDate);
         if (genres != null && genres.Count > 0) item["genres"] = genres;
         if (!string.IsNullOrEmpty(mainCredit)) item["mainCredit"] = mainCredit;
         if (!string.IsNullOrEmpty(mainCreditRole)) item["mainCreditRole"] = mainCreditRole;
@@ -334,7 +453,7 @@ public class PopFeedRepository
 
     // ======================== SHARED HELPERS ========================
 
-    private async Task<bool> CreateRecordAsync(AtmosphereAccount a, string collection, Dictionary<string, object> record)
+    private async Task<bool> CreateRecordAsync(AtmosphereAccount a, string collection, object record)
     {
         var resp = await _pds.PostJsonAsync(a.JellyfinUserId, "com.atproto.repo.createRecord",
             new { repo = a.Did, collection, record });
@@ -342,14 +461,27 @@ public class PopFeedRepository
         return resp.Ok;
     }
 
-    private static string Timestamp(DateTime t) =>
+    private static bool SameTmdbId(JsonElement value, string tmdbId) =>
+        value.TryGetProperty("identifiers", out var ids) && ids.TryGetProperty("tmdbId", out var tid) &&
+        string.Equals(ReadString(tid), tmdbId, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A list item's releaseDate is a datetime in PopFeed's lexicon (the app writes "1999-09-22T00:00:00.000Z").
+    /// Jellyfin and TMDb give a plain date, so add midnight UTC. Anything else is passed on as it is.
+    /// </summary>
+    private static string ListDate(string date) =>
+        DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d.ToString("yyyy-MM-dd'T'00:00:00.000'Z'", CultureInfo.InvariantCulture)
+            : date;
+
+    public static string Timestamp(DateTime t) =>
         t.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Reads a JSON value as text. Other tools write ids such as tmdbId as a JSON number,
     /// and GetString() throws on a number, so accept strings and numbers and ignore the rest.
     /// </summary>
-    private static string? ReadString(JsonElement element) => element.ValueKind switch
+    internal static string? ReadString(JsonElement element) => element.ValueKind switch
     {
         JsonValueKind.String => element.GetString(),
         JsonValueKind.Number => element.GetRawText(),
