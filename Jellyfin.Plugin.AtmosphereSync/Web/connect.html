@@ -135,6 +135,10 @@
         <div>Audiobooks<small>To BookHive: reading after 5 minutes, with your progress, finished at 95%</small></div>
         <label class="switch"><input id="syncBooks" type="checkbox"><span></span></label>
       </div>
+      <div class="row">
+        <div>Watchlist<small>Movies and shows in Jellyfin you have not seen go on your PopFeed watchlist, and come off once watched. What you add in PopFeed yourself stays.</small></div>
+        <label class="switch"><input id="syncWatchlist" type="checkbox"><span></span></label>
+      </div>
       <p class="hint">New types turn on with an update. You will not need to connect again.</p>
     </div>
 
@@ -252,6 +256,7 @@
     $('shareNowPlaying').disabled = !a.syncMusic;
     $('nowPlayingRow').style.opacity = a.syncMusic ? '' : '0.5';
     $('syncBooks').checked = a.syncBooks;
+    $('syncWatchlist').checked = a.syncWatchlist;
 
     var missing = !a.hasMovieLists || !a.hasTvLists;
     $('listsHint').textContent = missing ? 'Your PopFeed lists were not found yet. Open popfeed.social once so it creates them. Syncing starts by itself after that.' : '';
@@ -318,7 +323,8 @@
       syncTvShows: $('syncTv').checked,
       syncMusic: $('syncMusic').checked,
       shareNowPlaying: $('shareNowPlaying').checked,
-      syncBooks: $('syncBooks').checked
+      syncBooks: $('syncBooks').checked,
+      syncWatchlist: $('syncWatchlist').checked
     })
       .then(render).catch(function (e) { message(e.message, 'bad'); });
   }
@@ -327,6 +333,7 @@
   $('syncMusic').addEventListener('change', saveSync);
   $('shareNowPlaying').addEventListener('change', saveSync);
   $('syncBooks').addEventListener('change', saveSync);
+  $('syncWatchlist').addEventListener('change', saveSync);
 
   $('recheckBtn').addEventListener('click', function () {
     var b = this; b.disabled = true;

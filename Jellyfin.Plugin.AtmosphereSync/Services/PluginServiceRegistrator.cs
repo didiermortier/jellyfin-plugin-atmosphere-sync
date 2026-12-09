@@ -35,10 +35,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<BookHiveCatalog>();
         serviceCollection.AddSingleton<BookHiveRepository>();
         serviceCollection.AddSingleton<BookService>();
+        serviceCollection.AddSingleton<WatchlistStore>();
+        serviceCollection.AddSingleton<WatchlistService>();
 
         serviceCollection.AddScoped<PopFeedRepository>();
         serviceCollection.AddScoped<IPopFeedService, PopFeedService>();
+        serviceCollection.AddScoped<WatchlistSyncer>();
         serviceCollection.AddHostedService<PlaybackMonitorService>();
         serviceCollection.AddHostedService<WatchRetryService>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<WatchlistService>());
     }
 }

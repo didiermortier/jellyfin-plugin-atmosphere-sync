@@ -56,6 +56,9 @@ public class AtmosphereAccount
     /// <summary>Audiobooks to BookHive. On by default, also for accounts connected before 2.2.</summary>
     public bool SyncBooks { get; set; } = true;
 
+    /// <summary>Keep the PopFeed watchlists equal to what is unseen in the Jellyfin library. Off by default (2.4).</summary>
+    public bool SyncWatchlist { get; set; }
+
     // --- PopFeed lists, found on the PDS ---
     public string WatchedMoviesListUri { get; set; } = string.Empty;
     public string CurrentlyWatchingTvShowsListUri { get; set; } = string.Empty;

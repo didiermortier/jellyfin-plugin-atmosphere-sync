@@ -39,13 +39,14 @@ public class OAuthClient
     public const string RoutePrefix = "AtmosphereSync/OAuth";
 
     /// <summary>
-    /// Everything the plugin writes now and in the planned 2.1 (music) and 2.2 (books) releases,
-    /// asked once so users never have to approve again.
+    /// Every collection the plugin writes, asked once at Connect. A server that checks permissions
+    /// refuses a write to a collection missing here, so a new collection needs this list and a new sign-in.
     /// </summary>
     public static readonly string[] Scopes =
     {
         "atproto",
-        "repo:social.popfeed.feed.listItem",   // movies and TV (PopFeed lists)
+        "repo:social.popfeed.feed.listItem",   // movies and TV (PopFeed lists, watchlists)
+        "repo:social.popfeed.feed.log",        // PopFeed diary entries (2.3)
         "repo:social.popfeed.book.progress",   // audiobook progress (2.2)
         "repo:fm.teal.feed.play",              // music plays (2.1)
         "repo:fm.teal.actor.status",           // now playing (2.1)

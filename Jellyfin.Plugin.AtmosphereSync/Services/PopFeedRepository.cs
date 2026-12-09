@@ -413,6 +413,72 @@ public class PopFeedRepository
         return ok;
     }
 
+    // ======================== WATCHLIST ========================
+
+    /// <summary>What is in the user's lists, read in one pass. Null if the PDS could not be read.</summary>
+    public async Task<PopFeedListState?> ReadListStateAsync(AtmosphereAccount a)
+    {
+        var state = new PopFeedListState();
+        var read = await ScanAsync(a, ListItemCollection, record =>
+        {
+            if (!record.TryGetProperty("value", out var v) || !v.TryGetProperty("listType", out var lt)) return;
+            if (!v.TryGetProperty("identifiers", out var ids) || !ids.TryGetProperty("tmdbId", out var t)) return;
+            var tmdbId = ReadString(t);
+            if (string.IsNullOrEmpty(tmdbId)) return;
+            var uri = record.TryGetProperty("uri", out var u) ? u.GetString() ?? string.Empty : string.Empty;
+            var rkey = uri[(uri.LastIndexOf('/') + 1)..];
+            switch (ReadString(lt))
+            {
+                case "watched_movies": state.Seen.Add(WatchlistKinds.Key(WatchlistKinds.Movie, tmdbId)); break;
+                case "watched_tv_shows":
+                case "currently_watching_tv_shows": state.Seen.Add(WatchlistKinds.Key(WatchlistKinds.TvShow, tmdbId)); break;
+                case "movie_watchlist": state.Watchlist[WatchlistKinds.Key(WatchlistKinds.Movie, tmdbId)] = rkey; break;
+                case "tv_show_watchlist": state.Watchlist[WatchlistKinds.Key(WatchlistKinds.TvShow, tmdbId)] = rkey; break;
+            }
+        });
+        return read ? state : null;
+    }
+
+    /// <summary>
+    /// Puts a title on a watchlist under a record key chosen up front, shaped like the PopFeed app's own
+    /// watchlist items (no poster blob, no dates but addedAt). True also when an earlier try already landed.
+    /// </summary>
+    public async Task<bool> CreateWatchlistItemAsync(AtmosphereAccount a, string rkey, string listUri, string listType, LibraryTitle t,
+        string? imdbId, string? mainCredit, string? mainCreditRole, string? posterUrl, string? backdropUrl)
+    {
+        var identifiers = new Dictionary<string, object> { ["tmdbId"] = t.TmdbId };
+        if (!string.IsNullOrEmpty(imdbId)) identifiers["imdbId"] = imdbId;
+
+        var item = new Dictionary<string, object>
+        {
+            ["$type"] = ListItemCollection,
+            ["identifiers"] = identifiers,
+            ["creativeWorkType"] = t.Kind,
+            ["title"] = t.Title,
+            ["listUri"] = listUri,
+            ["listType"] = listType,
+            ["addedAt"] = Timestamp(t.AddedToLibrary == default ? DateTime.UtcNow : t.AddedToLibrary)
+        };
+        if (!string.IsNullOrEmpty(t.ReleaseDate)) item["releaseDate"] = ListDate(t.ReleaseDate);
+        if (t.Genres.Count > 0) item["genres"] = t.Genres;
+        if (!string.IsNullOrEmpty(mainCredit)) item["mainCredit"] = mainCredit;
+        if (!string.IsNullOrEmpty(mainCreditRole)) item["mainCreditRole"] = mainCreditRole;
+        if (!string.IsNullOrEmpty(posterUrl)) item["posterUrl"] = posterUrl;
+        if (!string.IsNullOrEmpty(backdropUrl)) item["backdropUrl"] = backdropUrl;
+
+        var resp = await _pds.PostJsonAsync(a.JellyfinUserId, "com.atproto.repo.createRecord",
+            new { repo = a.Did, collection = ListItemCollection, rkey, record = item });
+        if (resp.Ok) return true;
+
+        // A lost answer can mean it was written: the fixed key tells.
+        if (await RecordExistsAsync(a, ListItemCollection, rkey) == true) return true;
+        _logger.LogWarning("Adding {Title} to {List} for {Handle} failed: {Status} {Body}", t.Title, listType, a.Handle, resp.Status, resp.Body);
+        return false;
+    }
+
+    public Task<bool> DeleteListItemByKeyAsync(AtmosphereAccount a, string rkey) =>
+        DeleteListItemAsync(a, $"at://{a.Did}/{ListItemCollection}/{rkey}");
+
     public async Task<bool> DeleteListItemAsync(AtmosphereAccount a, string recordUri)
     {
         if (string.IsNullOrEmpty(recordUri)) return false;
