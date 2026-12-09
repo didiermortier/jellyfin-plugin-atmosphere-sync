@@ -30,6 +30,7 @@ public class SyncSettingsRequest
     public bool? SyncMusic { get; set; }
     public bool? ShareNowPlaying { get; set; }
     public bool? SyncBooks { get; set; }
+    public bool? SyncWatchlist { get; set; }
 }
 
 /// <summary>
@@ -47,9 +48,11 @@ public class ConnectController : ControllerBase
     private readonly WatchRetryQueue _queue;
     private readonly PlayRetryQueue _plays;
     private readonly IUserManager _users;
+    private readonly WatchlistService _watchlist;
 
-    public ConnectController(AccountStore store, OAuthClient oauth, PdsClient pds, IPopFeedService popFeed, WatchRetryQueue queue, PlayRetryQueue plays, IUserManager users)
+    public ConnectController(AccountStore store, OAuthClient oauth, PdsClient pds, IPopFeedService popFeed, WatchRetryQueue queue, PlayRetryQueue plays, IUserManager users, WatchlistService watchlist)
     {
+        _watchlist = watchlist;
         _store = store;
         _oauth = oauth;
         _pds = pds;
@@ -121,6 +124,7 @@ public class ConnectController : ControllerBase
     {
         var userId = WebHelpers.UserId(User);
         if (userId == Guid.Empty) return Unauthorized();
+        var wasOn = _store.Get(userId)?.SyncWatchlist ?? false;
         var updated = _store.Update(userId, a =>
         {
             if (request.SyncMovies.HasValue) a.SyncMovies = request.SyncMovies.Value;
@@ -128,7 +132,10 @@ public class ConnectController : ControllerBase
             if (request.SyncMusic.HasValue) a.SyncMusic = request.SyncMusic.Value;
             if (request.ShareNowPlaying.HasValue) a.ShareNowPlaying = request.ShareNowPlaying.Value;
             if (request.SyncBooks.HasValue) a.SyncBooks = request.SyncBooks.Value;
+            if (request.SyncWatchlist.HasValue) a.SyncWatchlist = request.SyncWatchlist.Value;
         });
+        // Switched on: fill the watchlist now instead of waiting for the nightly task.
+        if (updated != null && updated.SyncWatchlist && !wasOn) _watchlist.RunSoon(userId);
         return updated == null ? NotFound(new { message = "Connect an account first." }) : Ok(Describe(userId));
     }
 
@@ -189,6 +196,7 @@ public class ConnectController : ControllerBase
         syncMusic = a.SyncMusic,
         shareNowPlaying = a.ShareNowPlaying,
         syncBooks = a.SyncBooks,
+        syncWatchlist = a.SyncWatchlist,
         hasMovieLists = a.HasMovieLists,
         hasTvLists = a.HasTvLists,
         queued,

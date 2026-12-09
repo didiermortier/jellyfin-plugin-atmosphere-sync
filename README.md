@@ -12,7 +12,7 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 - **One account per Jellyfin user** - everybody on the server syncs to their own account
 - **Movies** - finish a movie (90%+) and it goes to your PopFeed diary and Watched Movies list. Watch it again another day and it is logged again as a rewatch
 - **TV shows** - every episode you finish goes to your PopFeed diary and is ticked off on the show, like the PopFeed app does it; watch it again and it is logged as a rewatch. Starting a show adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows (season-aware via TMDb, won't move on an unaired episode). Moves keep the episodes already ticked off
-- **Watchlists** - Movie and Show Watchlist entries are removed once you start watching
+- **Watchlists** - Movie and Show Watchlist entries are removed once you start watching. Switch on *Watchlist* on your Connect page and every movie and show in Jellyfin you have not seen goes on your PopFeed watchlist, and comes off once you watch it or it leaves Jellyfin. What you add in PopFeed yourself is never touched, and what you take off stays off
 - **Never double-posts** - checks existing records by TMDb ID first
 - **Keeps trying** - a movie watch that cannot be posted (server down) is queued and retried with the real watch time
 - **Stays connected** - sessions are renewed in the background, so you do not have to sign in again
@@ -31,6 +31,8 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 **TV episodes:** each finished episode is one `social.popfeed.feed.log` record (`creativeWorkType: tv_episode`, with the episode's TMDb id, season and episode number and the series' TMDb id, `isRevisit` for a rewatch). The episode is also added to `watchedEpisodes` on the show's list item, which then points at the log with `sourceLogUri`. That update only goes through if nobody changed the item in between (`swapRecord`); if the PopFeed app did, the plugin reads it again and adds the episode to that. Failed episodes are queued and retried, like movies.
 
 **Episodes you watched before 2.3:** run Dashboard > Scheduled Tasks > Atmosphere Sync > *Fill in watched TV episodes on PopFeed* once. For the shows already in your PopFeed TV lists, it ticks off every episode Jellyfin marks as played. It only adds: no diary entries (the real dates are not known), no new shows, nothing removed. It is safe to run again.
+
+**Watchlist (2.4, off until you switch it on):** one `social.popfeed.feed.listItem` in Movie Watchlist or Show Watchlist per unseen movie or show in your Jellyfin library, shaped like the PopFeed app's own (TMDb poster URL, director or network, release date; `addedAt` is when it entered Jellyfin, so new arrivals come first). Unseen means not in Watched Movies, Watched Shows or Currently Watching, and not marked played in Jellyfin (a show with any played episode counts as seen). It runs when you switch it on, 15 minutes after movies or shows are added to or removed from Jellyfin, and every night (Dashboard > Scheduled Tasks > Atmosphere Sync > *Sync PopFeed watchlists with the library*). A big library is filled 400 items a night, to stay far below your server's write limit. The plugin keeps a list of what it added (`watchlist.json`) and only ever removes those.
 
 **Movies and TV:** for each movie or show, one `social.popfeed.feed.listItem` record on your own account:
 
@@ -132,6 +134,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 - [x] Movie support -- Watched Movies list (no Activity entry, see above)
 - [x] TV show support -- Currently Watching / Watched Shows, per-season
 - [x] Movie & TV show watchlists with auto-removal
+- [x] Watchlist filled from the unseen part of the Jellyfin library (2.4)
 - [x] Poster image upload via TMDb API (CDN url + PDS blob)
 - [x] Director/network/creator credit from TMDb
 - [x] Duplicate detection by TMDb ID
@@ -150,6 +153,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 
 | Version | Changes |
 |---------|---------|
+| 2.4.0 | Watchlist from your library: switch on *Watchlist* on your Connect page and the movies and shows in Jellyfin you have not seen go on your PopFeed watchlists, and come off once watched or deleted. Your own watchlist entries are never touched. Off by default. No new sign-in needed. |
 | 2.3.0 | PopFeed diary: every movie and TV episode you finish is a diary entry, and watching again counts as a rewatch. Episodes are ticked off on the show, like in the PopFeed app. A scheduled task (Atmosphere Sync > Fill in watched TV episodes on PopFeed, run by hand) ticks off the episodes you watched before. New list items use PopFeed's own date and credit formats. No new sign-in needed. |
 | 2.2.0 | Audiobooks to BookHive: reading after 5 minutes with your progress, finished at 95%. Existing BookHive books are updated, not duplicated. On by default, a switch per user. No new sign-in needed. |
 | 2.1.0 | Music to teal.fm: plays once you have heard half a song (up to 4 minutes), now playing while you listen. Both on by default, switches per user on the Connect page. Failed plays are retried. No new sign-in needed. |
