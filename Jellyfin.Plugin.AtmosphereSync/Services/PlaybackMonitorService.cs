@@ -62,13 +62,30 @@ public class PlaybackMonitorService : IHostedService, IDisposable
         return Task.CompletedTask;
     }
 
+    private static readonly long PositionSlack = TimeSpan.FromSeconds(10).Ticks;
+
+    /// <summary>
+    /// The position a client reported, if it can be true. Some clients send it in the wrong unit: Feishin 1.17
+    /// sends 1000 times the real value (a 147 s song stopped "at 41 hours"). A position past the end that fits
+    /// once divided by 1000 is read that way; any other position past the end is unknown (null).
+    /// </summary>
+    public static long? SanePosition(long? positionTicks, long? lengthTicks)
+    {
+        if (positionTicks == null) return null;
+        var position = Math.Max(positionTicks.Value, 0);
+        var length = lengthTicks ?? 0;
+        if (length <= 0 || position <= length + PositionSlack) return position;
+        if (position / 1000 <= length + PositionSlack) return Math.Min(position / 1000, length);
+        return null;
+    }
+
     private async void OnPlaybackStart(object? sender, PlaybackProgressEventArgs e)
     {
         try
         {
             if (MusicService.IsSong(e.Item))
             {
-                var position = TimeSpan.FromTicks(Math.Max(e.PlaybackPositionTicks ?? 0, 0));
+                var position = TimeSpan.FromTicks(SanePosition(e.PlaybackPositionTicks, e.Item!.RunTimeTicks) ?? 0);
                 foreach (var userId in ConnectedUsers(e))
                     await _music.OnTrackStartedAsync(userId, SessionKey(e), (Audio)e.Item, position);
                 return;
@@ -91,14 +108,14 @@ public class PlaybackMonitorService : IHostedService, IDisposable
             if (MusicService.IsSong(e.Item))
             {
                 foreach (var userId in ConnectedUsers(e))
-                    await _music.OnTrackStoppedAsync(userId, SessionKey(e), (Audio)e.Item, e.PlaybackPositionTicks, e.PlayedToCompletion);
+                    await _music.OnTrackStoppedAsync(userId, SessionKey(e), (Audio)e.Item, SanePosition(e.PlaybackPositionTicks, e.Item!.RunTimeTicks), e.PlayedToCompletion);
                 return;
             }
 
             if (e.Item is AudioBook book)
             {
                 foreach (var userId in ConnectedUsers(e))
-                    await _books.OnBookStoppedAsync(userId, book, e.PlaybackPositionTicks, e.PlayedToCompletion);
+                    await _books.OnBookStoppedAsync(userId, book, SanePosition(e.PlaybackPositionTicks, book.RunTimeTicks), e.PlayedToCompletion);
                 return;
             }
 
@@ -106,8 +123,9 @@ public class PlaybackMonitorService : IHostedService, IDisposable
 
             var totalTicks = e.Item.RunTimeTicks ?? 0;
             if (totalTicks <= 0) return;
-            var watchedPercent = (double)(e.PlaybackPositionTicks ?? 0) / totalTicks * 100;
-            if (watchedPercent < FinishedPercent) return;
+            var position = SanePosition(e.PlaybackPositionTicks, totalTicks);
+            var finished = position == null ? e.PlayedToCompletion : (double)position.Value / totalTicks * 100 >= FinishedPercent;
+            if (!finished) return;
 
             foreach (var userId in ConnectedUsers(e))
             {
