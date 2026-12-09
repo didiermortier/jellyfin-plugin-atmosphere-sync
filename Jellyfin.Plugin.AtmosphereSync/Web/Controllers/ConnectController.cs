@@ -29,6 +29,7 @@ public class SyncSettingsRequest
     public bool? SyncTvShows { get; set; }
     public bool? SyncMusic { get; set; }
     public bool? ShareNowPlaying { get; set; }
+    public bool? SyncBooks { get; set; }
 }
 
 /// <summary>
@@ -126,6 +127,7 @@ public class ConnectController : ControllerBase
             if (request.SyncTvShows.HasValue) a.SyncTvShows = request.SyncTvShows.Value;
             if (request.SyncMusic.HasValue) a.SyncMusic = request.SyncMusic.Value;
             if (request.ShareNowPlaying.HasValue) a.ShareNowPlaying = request.ShareNowPlaying.Value;
+            if (request.SyncBooks.HasValue) a.SyncBooks = request.SyncBooks.Value;
         });
         return updated == null ? NotFound(new { message = "Connect an account first." }) : Ok(Describe(userId));
     }
@@ -186,6 +188,7 @@ public class ConnectController : ControllerBase
         syncTvShows = a.SyncTvShows,
         syncMusic = a.SyncMusic,
         shareNowPlaying = a.ShareNowPlaying,
+        syncBooks = a.SyncBooks,
         hasMovieLists = a.HasMovieLists,
         hasTvLists = a.HasTvLists,
         queued,

@@ -53,6 +53,9 @@ public class AtmosphereAccount
     /// <summary>Show the song playing right now on teal.fm. Needs SyncMusic.</summary>
     public bool ShareNowPlaying { get; set; } = true;
 
+    /// <summary>Audiobooks to BookHive. On by default, also for accounts connected before 2.2.</summary>
+    public bool SyncBooks { get; set; } = true;
+
     // --- PopFeed lists, found on the PDS ---
     public string WatchedMoviesListUri { get; set; } = string.Empty;
     public string CurrentlyWatchingTvShowsListUri { get; set; } = string.Empty;

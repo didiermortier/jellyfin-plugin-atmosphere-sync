@@ -12,6 +12,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddHttpClient(HttpNames.Atproto, c =>
             c.DefaultRequestHeaders.UserAgent.ParseAdd("AtmosphereSync-Jellyfin/" + typeof(Plugin).Assembly.GetName().Version));
+        serviceCollection.AddHttpClient(HttpNames.BookHive, c =>
+        {
+            c.Timeout = System.TimeSpan.FromSeconds(20);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("AtmosphereSync-Jellyfin/" + typeof(Plugin).Assembly.GetName().Version);
+        });
         serviceCollection.AddHttpClient<TmdbService>();
 
         // Singletons: they hold the accounts, the token-refresh locks, the DPoP nonces and pending logins.
@@ -24,6 +29,10 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<PlayRetryQueue>();
         serviceCollection.AddSingleton<TealRepository>();
         serviceCollection.AddSingleton<MusicService>();
+        serviceCollection.AddSingleton<BookStateStore>();
+        serviceCollection.AddSingleton<BookHiveCatalog>();
+        serviceCollection.AddSingleton<BookHiveRepository>();
+        serviceCollection.AddSingleton<BookService>();
 
         serviceCollection.AddScoped<PopFeedRepository>();
         serviceCollection.AddScoped<IPopFeedService, PopFeedService>();

@@ -18,6 +18,7 @@ namespace Jellyfin.Plugin.AtmosphereSync.Services;
 /// Listens to playback and syncs for every user in the session who has connected an account.
 /// Movies: on 90%+ completion. TV: on start (new show or new season) and on the last episode of a season.
 /// Music: now playing on start, a play on stop when heard long enough (see MusicService).
+/// Audiobooks: reading progress on stop (see BookService).
 /// </summary>
 public class PlaybackMonitorService : IHostedService, IDisposable
 {
@@ -27,6 +28,7 @@ public class PlaybackMonitorService : IHostedService, IDisposable
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly AccountStore _store;
     private readonly MusicService _music;
+    private readonly BookService _books;
     private readonly ILogger<PlaybackMonitorService> _logger;
 
     public PlaybackMonitorService(
@@ -34,12 +36,14 @@ public class PlaybackMonitorService : IHostedService, IDisposable
         IServiceScopeFactory scopeFactory,
         AccountStore store,
         MusicService music,
+        BookService books,
         ILogger<PlaybackMonitorService> logger)
     {
         _sessionManager = sessionManager;
         _scopeFactory = scopeFactory;
         _store = store;
         _music = music;
+        _books = books;
         _logger = logger;
     }
 
@@ -88,6 +92,13 @@ public class PlaybackMonitorService : IHostedService, IDisposable
             {
                 foreach (var userId in ConnectedUsers(e))
                     await _music.OnTrackStoppedAsync(userId, SessionKey(e), (Audio)e.Item, e.PlaybackPositionTicks, e.PlayedToCompletion);
+                return;
+            }
+
+            if (e.Item is AudioBook book)
+            {
+                foreach (var userId in ConnectedUsers(e))
+                    await _books.OnBookStoppedAsync(userId, book, e.PlaybackPositionTicks, e.PlayedToCompletion);
                 return;
             }
 
