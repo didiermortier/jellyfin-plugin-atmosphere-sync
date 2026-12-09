@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin-plugin-atmosphere-sync/main/Jellyfin.Plugin.AtmosphereSync/thumb.png",
         "versions": [
             {
+                "version": "2.4.1.0",
+                "changelog": "New logo (a planet with one ring), also on the settings page and on each user's Connect page. No other changes, no new sign-in. The repository is now jellyfin-plugin-atmosphere-sync; the old address keeps working.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/didiermortier/jellyfin-plugin-atmosphere-sync/releases/download/v2.4.1/Jellyfin.Plugin.AtmosphereSync.zip",
+                "checksum": "72265cb669f0932b9c70f6b02cb9fe6c",
+                "timestamp": "2026-12-09T19:27:50Z"
+            },
+            {
                 "version": "2.4.0.0",
                 "changelog": "Jellyfin2PopFeed is now Atmosphere Sync, and this is the first 2.x release. Needs Jellyfin 12; 1.x updates in place and its account moves to the first administrator. Sign in with your Atmosphere account (OAuth), one account per Jellyfin user, a Connect page for every user. Music goes to teal.fm with now playing, audiobooks to BookHive. Every movie and TV episode you finish is a PopFeed diary entry, rewatches included, and a scheduled task ticks off episodes watched before. New: switch on Watchlist and the movies and shows in Jellyfin you have not seen go on your PopFeed watchlists (off by default).",
                 "targetAbi": "12.0.0.0",
