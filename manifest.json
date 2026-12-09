@@ -6,7 +6,7 @@
         "overview": "Sync what you watch to your Atmosphere account",
         "owner": "didiermortier",
         "category": "General",
-        "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin2popfeed-plugin/main/Jellyfin.Plugin.AtmosphereSync/thumb.png",
+        "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin-plugin-atmosphere-sync/main/Jellyfin.Plugin.AtmosphereSync/thumb.png",
         "versions": [
             {
                 "version": "2.4.0.0",
