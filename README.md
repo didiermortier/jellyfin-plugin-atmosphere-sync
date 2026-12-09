@@ -30,6 +30,8 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 
 **TV episodes:** each finished episode is one `social.popfeed.feed.log` record (`creativeWorkType: tv_episode`, with the episode's TMDb id, season and episode number and the series' TMDb id, `isRevisit` for a rewatch). The episode is also added to `watchedEpisodes` on the show's list item, which then points at the log with `sourceLogUri`. That update only goes through if nobody changed the item in between (`swapRecord`); if the PopFeed app did, the plugin reads it again and adds the episode to that. Failed episodes are queued and retried, like movies.
 
+**Episodes you watched before 2.3:** run Dashboard > Scheduled Tasks > Atmosphere Sync > *Fill in watched TV episodes on PopFeed* once. For the shows already in your PopFeed TV lists, it ticks off every episode Jellyfin marks as played. It only adds: no diary entries (the real dates are not known), no new shows, nothing removed. It is safe to run again.
+
 **Movies and TV:** for each movie or show, one `social.popfeed.feed.listItem` record on your own account:
 
 | Field | Example |
@@ -148,6 +150,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 
 | Version | Changes |
 |---------|---------|
+| 2.3.0 | PopFeed diary: every movie and TV episode you finish is a diary entry, and watching again counts as a rewatch. Episodes are ticked off on the show, like in the PopFeed app. A scheduled task (Atmosphere Sync > Fill in watched TV episodes on PopFeed, run by hand) ticks off the episodes you watched before. New list items use PopFeed's own date and credit formats. No new sign-in needed. |
 | 2.2.0 | Audiobooks to BookHive: reading after 5 minutes with your progress, finished at 95%. Existing BookHive books are updated, not duplicated. On by default, a switch per user. No new sign-in needed. |
 | 2.1.0 | Music to teal.fm: plays once you have heard half a song (up to 4 minutes), now playing while you listen. Both on by default, switches per user on the Connect page. Failed plays are retried. No new sign-in needed. |
 | 2.0.0 | Renamed to Atmosphere Sync. Sign in with your Atmosphere account (OAuth), one account per Jellyfin user, new admin page and a Connect page for every user, sessions renewed in the background. Needs Jellyfin 12. 1.x settings and the queue move over by themselves. |

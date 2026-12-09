@@ -296,6 +296,20 @@ public class PopFeedRepository
         return read ? (true, current, watched) : (false, null, null);
     }
 
+    /// <summary>Every show item in the two TV lists, read whole in one pass. Completed is false when the PDS could not be read.</summary>
+    public async Task<(bool Completed, List<ShowItem> Items)> ListTvShowItemsAsync(AtmosphereAccount a)
+    {
+        var items = new List<ShowItem>();
+        var read = await ScanAsync(a, ListItemCollection, record =>
+        {
+            if (!record.TryGetProperty("value", out var v)) return;
+            var listUri = v.TryGetProperty("listUri", out var lu) ? ReadString(lu) : null;
+            if (listUri == null || (listUri != a.CurrentlyWatchingTvShowsListUri && listUri != a.WatchedTvShowsListUri)) return;
+            items.Add(ShowItem.From(record));
+        });
+        return (read, items);
+    }
+
     /// <summary>
     /// The show's list items plus what the logs say about one episode: seen before (in watchedEpisodes
     /// or an earlier log) and when it was last logged. <paramref name="ownRkey"/> is this viewing's own log, ignored.

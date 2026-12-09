@@ -73,6 +73,19 @@ public sealed class ShowItem
     }
 }
 
+/// <summary>An episode Jellyfin marks as played for a user.</summary>
+public sealed record PlayedEpisode(int Season, int Episode, string? TmdbId);
+
+/// <summary>What one fill-in run did for one user.</summary>
+public sealed class EpisodeFillResult
+{
+    public bool Completed { get; set; }
+    public int ShowsChecked { get; set; }
+    public int ShowsUpdated { get; set; }
+    public int EpisodesAdded { get; set; }
+    public int ShowsFailed { get; set; }
+}
+
 /// <summary>What the user's repo knows about one episode. Completed is false when the PDS could not be read.</summary>
 public sealed class EpisodeHistory
 {

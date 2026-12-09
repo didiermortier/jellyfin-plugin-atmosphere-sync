@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.AtmosphereSync.Configuration;
 using MediaBrowser.Controller.Entities;
@@ -530,6 +531,66 @@ public class PopFeedService : IPopFeedService
             a, listUri, listType, showName, tmdbId, imdbId ?? tmdb?.ImdbId,
             tmdb?.FirstAirDate, genres, tmdb?.MainCredit, tmdb?.MainCreditRole,
             tmdb?.PosterUrl, tmdb?.BackdropUrl, posterBlob);
+    }
+
+    public async Task<EpisodeFillResult> FillWatchedEpisodesAsync(AtmosphereAccount a, Func<string, IReadOnlyList<PlayedEpisode>> playedEpisodes, CancellationToken token)
+    {
+        var result = new EpisodeFillResult();
+        a = await EnsureListsAsync(a) ?? a;
+        if (!a.HasTvLists) return result;
+
+        var (read, items) = await _repo.ListTvShowItemsAsync(a);
+        if (!read)
+        {
+            _logger.LogWarning("Could not read {Handle}'s TV lists, episodes not filled in", a.Handle);
+            return result;
+        }
+
+        foreach (var first in items)
+        {
+            token.ThrowIfCancellationRequested();
+            var tmdbId = first.Value["identifiers"]?["tmdbId"]?.ToString();
+            if (string.IsNullOrEmpty(tmdbId)) continue;
+
+            result.ShowsChecked++;
+            var played = playedEpisodes(tmdbId);
+            if (played.Count == 0) continue;
+
+            var item = first;
+            var done = false;
+            for (var attempt = 0; attempt < 3 && !done; attempt++)
+            {
+                var value = (JsonObject)item.Value.DeepClone();
+                var added = played.Count(p => ShowItem.AddEpisode(value, p.Season, p.Episode, p.TmdbId));
+                if (added == 0) { done = true; break; }
+
+                var (ok, conflict) = await _repo.PutListItemAsync(a, item, value);
+                if (ok)
+                {
+                    result.ShowsUpdated++;
+                    result.EpisodesAdded += added;
+                    done = true;
+                    break;
+                }
+
+                if (!conflict) break;
+
+                // Changed meanwhile (the PopFeed app): read this item again and add to that.
+                var (again, fresh) = await _repo.ListTvShowItemsAsync(a);
+                var same = again ? fresh.FirstOrDefault(x => x.Uri == item.Uri) : null;
+                if (same == null) { done = again; break; } // read and gone (moved or deleted): nothing to fill
+                item = same;
+            }
+
+            if (!done) result.ShowsFailed++;
+        }
+
+        result.Completed = true;
+        _logger.LogInformation("Filled in watched episodes for {Handle}: {Added} episodes on {Updated} of {Checked} shows, {Failed} failed",
+            a.Handle, result.EpisodesAdded, result.ShowsUpdated, result.ShowsChecked, result.ShowsFailed);
+        if (result.EpisodesAdded > 0)
+            _store.AddActivity(a.JellyfinUserId, $"Filled in {result.EpisodesAdded} watched episodes on {result.ShowsUpdated} shows", true);
+        return result;
     }
 
     public async Task RetryQueuedEpisodesAsync()
