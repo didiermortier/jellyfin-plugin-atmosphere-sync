@@ -10,7 +10,7 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 
 - **Sign in with your Atmosphere account** - a normal sign-in on your own server (OAuth). Jellyfin never sees your password. An app password still works for servers that are only on a home network
 - **One account per Jellyfin user** - everybody on the server syncs to their own account
-- **Movies** - finish a movie (90%+) and it goes to your PopFeed Watched Movies list
+- **Movies** - finish a movie (90%+) and it goes to your PopFeed diary and Watched Movies list. Watch it again another day and it is logged again as a rewatch
 - **TV shows** - starting a show adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows (season-aware via TMDb, won't move on an unaired episode)
 - **Watchlists** - Movie and Show Watchlist entries are removed once you start watching
 - **Never double-posts** - checks existing records by TMDb ID first
@@ -25,6 +25,8 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 **Audiobooks:** one `buzz.bookhive.book` per book (BookHive's catalog id, title, authors, status reading or finished, start and finish dates, percent heard), updated in place.
 
 **Music:** one `fm.teal.feed.play` per song heard (track, artists, album, length, MusicBrainz IDs when Jellyfin has them, start time), and `fm.teal.actor.status` for now playing. The records name Jellyfin (`https://jellyfin.org`) as the music service; your server's address is never published.
+
+**Movies:** each viewing is one `social.popfeed.feed.log` record (date watched, `isRevisit` for a rewatch), the way the PopFeed app writes it. The first viewing also adds the movie to Watched Movies, with `sourceLogUri` pointing at that log. Finishing a movie again within 12 hours counts as the same viewing.
 
 **Movies and TV:** for each movie or show, one `social.popfeed.feed.listItem` record on your own account:
 
@@ -117,7 +119,7 @@ dotnet build Jellyfin.Plugin.AtmosphereSync/Jellyfin.Plugin.AtmosphereSync.cspro
 
 ## PopFeed Lexicon
 
-Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
+Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and each movie viewing to `social.popfeed.feed.log`. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
 
 ## Roadmap
 
@@ -130,6 +132,8 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For mor
 - [x] Dashboard settings with persistent config
 - [x] Sign in with OAuth, one account per Jellyfin user (2.0)
 - [x] Retry queue for movie watches (1.3)
+- [x] Movie rewatches as their own diary entries
+- [ ] TV episodes as their own diary entries
 - [x] Music to teal.fm, with now playing (2.1)
 - [x] Audiobooks to BookHive (2.2)
 - [ ] E-books read in Jellyfin

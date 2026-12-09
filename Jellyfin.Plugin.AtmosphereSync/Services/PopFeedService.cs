@@ -10,10 +10,16 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.AtmosphereSync.Services;
 
-/// <summary>Turns one Jellyfin user's finished movies and episodes into PopFeed list items on their own account.</summary>
+/// <summary>
+/// Turns one Jellyfin user's finished movies and episodes into PopFeed records on their own account.
+/// A finished movie is a log (one per viewing, so rewatches count) plus, the first time, a Watched Movies item.
+/// </summary>
 public class PopFeedService : IPopFeedService
 {
     private static readonly TimeSpan ListRecheck = TimeSpan.FromHours(1);
+
+    /// <summary>A movie finished again within this time is the same viewing (a replayed ending, a second stop event).</summary>
+    public static readonly TimeSpan SameViewing = TimeSpan.FromHours(12);
 
     private readonly PopFeedRepository _repo;
     private readonly TmdbService _tmdb;
@@ -74,10 +80,11 @@ public class PopFeedService : IPopFeedService
 
         a = await EnsureListsAsync(a) ?? a;
 
-        var exists = await _repo.MovieWatchExistsAsync(a, tmdbId, item.Name);
-        if (exists == true)
+        var now = DateTime.UtcNow;
+        var history = await _repo.MovieHistoryAsync(a, tmdbId);
+        if (history.Completed && history.LastWatched is { } last && now - last < SameViewing)
         {
-            _logger.LogInformation("{Title} is already in {Handle}'s Watched Movies, skipping", item.Name, a.Handle);
+            _logger.LogInformation("{Title} was logged for {Handle} at {Last:u}, same viewing, skipping", item.Name, a.Handle, last);
             return;
         }
 
@@ -106,11 +113,13 @@ public class PopFeedService : IPopFeedService
             PosterUrl = posterUrl,
             BackdropUrl = backdropUrl,
             ImdbId = imdbId,
-            WatchedAt = DateTime.UtcNow,
+            WatchedAt = now,
+            LogRkey = TealRepository.NewTid(now),
+            IsRevisit = history.InList,
         };
 
-        // exists == null: the PDS could not be read, so a post would likely fail too. Queue it.
-        if (exists == null || !await PostMovieAsync(a, watch))
+        // Not completed: the PDS could not be read, so a post would likely fail too. Queue it.
+        if (!history.Completed || !await PostMovieAsync(a, watch, history.InList))
         {
             _logger.LogError("Failed to log {Title} for {Handle}, queued for retry", item.Name, a.Handle);
             _retryQueue.Enqueue(watch);
@@ -118,15 +127,37 @@ public class PopFeedService : IPopFeedService
         }
     }
 
-    /// <summary>Writes one movie watch and, on success, removes the movie from the Movie Watchlist.</summary>
-    private async Task<bool> PostMovieAsync(AtmosphereAccount a, PendingMovieWatch w)
+    /// <summary>
+    /// Writes one viewing: the log first, then (when the movie is not in Watched Movies yet) the list
+    /// item that points at it. On success, removes the movie from the Movie Watchlist.
+    /// </summary>
+    private async Task<bool> PostMovieAsync(AtmosphereAccount a, PendingMovieWatch w, bool inList)
     {
-        var ok = await _repo.LogMovieWatchAsync(a, w.Title, w.TmdbId, w.ReleaseDate, w.Genres, w.Director,
-            w.PosterUrl, w.BackdropUrl, w.ImdbId, w.WatchedAt);
-        if (!ok) return false;
+        if (string.IsNullOrEmpty(a.WatchedMoviesListUri) && !inList)
+        {
+            _logger.LogError("No Watched Movies list for {Handle}. Open PopFeed once so it creates the lists", a.Handle);
+            return false;
+        }
 
-        _logger.LogInformation("Logged {Title} ({Year}) to {Handle}'s Watched Movies", w.Title, w.Year, a.Handle);
-        _store.AddActivity(a.JellyfinUserId, $"Watched {w.Title}", true);
+        Dictionary<string, object>? poster = null;
+        if (!string.IsNullOrEmpty(w.PosterUrl)) poster = await _repo.UploadBlobAsync(a, w.PosterUrl);
+
+        string? logUri = null;
+        if (!string.IsNullOrEmpty(w.LogRkey))
+        {
+            if (!await _repo.WriteMovieLogAsync(a, w.LogRkey, w, w.IsRevisit, poster)) return false;
+            logUri = _repo.LogUri(a, w.LogRkey);
+        }
+
+        if (!inList)
+        {
+            var ok = await _repo.LogMovieWatchAsync(a, w.Title, w.TmdbId, w.ReleaseDate, w.Genres, w.Director,
+                w.PosterUrl, w.BackdropUrl, w.ImdbId, w.WatchedAt, poster, logUri);
+            if (!ok) return false;
+        }
+
+        _logger.LogInformation("Logged {Title} ({Year}) for {Handle}{Again}", w.Title, w.Year, a.Handle, w.IsRevisit ? " (rewatch)" : string.Empty);
+        _store.AddActivity(a.JellyfinUserId, w.IsRevisit ? $"Watched {w.Title} again" : $"Watched {w.Title}", true);
 
         if (!string.IsNullOrEmpty(a.MovieWatchlistUri))
             await RemoveFromWatchlistAsync(a, w.TmdbId, w.Title, a.MovieWatchlistUri, "movie_watchlist");
@@ -160,16 +191,19 @@ public class PopFeedService : IPopFeedService
 
             a = await EnsureListsAsync(a) ?? a;
 
-            // The first try may have reached the PDS even though the answer was lost.
-            var exists = await _repo.MovieWatchExistsAsync(a, watch.TmdbId, watch.Title);
-            if (exists == true)
+            var history = await _repo.MovieHistoryAsync(a, watch.TmdbId);
+
+            // Queued before 2.3: no log key. The list item is all it wrote, so if it is there, it landed.
+            if (history.Completed && string.IsNullOrEmpty(watch.LogRkey) && history.InList)
             {
                 _logger.LogInformation("{Title} is already on the PDS, dropping it from the retry queue", watch.Title);
                 _retryQueue.Remove(watch.Id);
                 continue;
             }
 
-            if (exists == false && await PostMovieAsync(a, watch))
+            // With a log key the writes are safe to repeat: the log has a fixed key, and the list item
+            // is only made when the movie is not in the list yet.
+            if (history.Completed && await PostMovieAsync(a, watch, history.InList))
             {
                 _retryQueue.Remove(watch.Id);
                 continue;
