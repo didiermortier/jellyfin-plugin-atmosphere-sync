@@ -1,13 +1,21 @@
 [
     {
         "guid": "5f3e8a1c-2b7d-4e9f-a6c3-d1e4f8a2b9c5",
-        "name": "Jellyfin2PopFeed",
-        "description": "Automatically log watched movies and TV shows to your Popfeed Diary, Watched/Currently Watching libraries, and Activity feed via AT Protocol. When you finish a movie (90%+) or the last episode of a TV season, it creates a listItem record on your PDS with poster art, credits and metadata from TMDB, and removes the title from your Movie/Show Watchlist if it was there.",
-        "overview": "Auto-log watched movies and TV shows to Popfeed",
+        "name": "Atmosphere Sync",
+        "description": "Syncs what people watch and listen to in Jellyfin to their own Atmosphere (AT Protocol) account, the one they use for Bluesky, Eurosky or PopFeed. Each Jellyfin user connects once with a normal Atmosphere sign-in (OAuth) or an app password, and it runs by itself. Movies and TV episodes go to PopFeed (lists, diary, and optionally the watchlist), music to teal.fm, audiobooks to BookHive. Formerly Jellyfin2PopFeed.",
+        "overview": "Sync what you watch to your Atmosphere account",
         "owner": "didiermortier",
         "category": "General",
         "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin2popfeed-plugin/main/Jellyfin.Plugin.AtmosphereSync/thumb.png",
         "versions": [
+            {
+                "version": "2.4.0.0",
+                "changelog": "Jellyfin2PopFeed is now Atmosphere Sync, and this is the first 2.x release. Needs Jellyfin 12; 1.x updates in place and its account moves to the first administrator. Sign in with your Atmosphere account (OAuth), one account per Jellyfin user, a Connect page for every user. Music goes to teal.fm with now playing, audiobooks to BookHive. Every movie and TV episode you finish is a PopFeed diary entry, rewatches included, and a scheduled task ticks off episodes watched before. New: switch on Watchlist and the movies and shows in Jellyfin you have not seen go on your PopFeed watchlists (off by default).",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/didiermortier/jellyfin2popfeed-plugin/releases/download/v2.4.0/Jellyfin.Plugin.AtmosphereSync.zip",
+                "checksum": "c886c7de5e9ef3b6b15f3e47d80637c6",
+                "timestamp": "2026-12-09T18:58:23Z"
+            },
             {
                 "version": "1.3.0.0",
                 "changelog": "A movie watch that cannot be posted (PDS down, network error, expired login) is now kept in a small queue file and retried in the background, with the real watch time. It waits up to 14 days. Movies only; TV shows are not queued yet.",
