@@ -33,15 +33,17 @@ public class AdminController : ControllerBase
     private readonly AccountStore _store;
     private readonly OAuthClient _oauth;
     private readonly WatchRetryQueue _queue;
+    private readonly PlayRetryQueue _plays;
     private readonly IUserManager _users;
     private readonly IHttpClientFactory _http;
     private readonly ILogger<AdminController> _logger;
 
-    public AdminController(AccountStore store, OAuthClient oauth, WatchRetryQueue queue, IUserManager users, IHttpClientFactory http, ILogger<AdminController> logger)
+    public AdminController(AccountStore store, OAuthClient oauth, WatchRetryQueue queue, PlayRetryQueue plays, IUserManager users, IHttpClientFactory http, ILogger<AdminController> logger)
     {
         _store = store;
         _oauth = oauth;
         _queue = queue;
+        _plays = plays;
         _users = users;
         _http = http;
         _logger = logger;
@@ -67,7 +69,7 @@ public class AdminController : ControllerBase
                     id = u.Id,
                     name = u.Username,
                     isAdmin = u.HasPermission(PermissionKind.IsAdministrator),
-                    account = accounts.TryGetValue(u.Id, out var a) ? ConnectController.DescribeAccount(a, _queue.CountFor(u.Id)) : null,
+                    account = accounts.TryGetValue(u.Id, out var a) ? ConnectController.DescribeAccount(a, _queue.CountFor(u.Id) + _plays.CountFor(u.Id)) : null,
                 }),
         });
     }

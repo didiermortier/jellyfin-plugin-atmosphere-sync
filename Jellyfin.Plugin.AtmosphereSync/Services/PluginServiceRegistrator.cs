@@ -21,6 +21,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<PdsClient>();
         serviceCollection.AddSingleton<WatchRetryQueue>(sp =>
             new WatchRetryQueue(sp.GetRequiredService<ILogger<WatchRetryQueue>>()));
+        serviceCollection.AddSingleton<PlayRetryQueue>();
+        serviceCollection.AddSingleton<TealRepository>();
+        serviceCollection.AddSingleton<MusicService>();
 
         serviceCollection.AddScoped<PopFeedRepository>();
         serviceCollection.AddScoped<IPopFeedService, PopFeedService>();

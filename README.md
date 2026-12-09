@@ -1,6 +1,6 @@
 # Atmosphere Sync
 
-Share what you watch in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky or [PopFeed](https://popfeed.social). Each person on your Jellyfin server connects their own account once. After that it runs by itself: finish a movie, or the last episode of a season, and it shows up in PopFeed with poster art and credits.
+Share what you watch and hear in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky, [PopFeed](https://popfeed.social) or [teal.fm](https://teal.fm). Each person on your Jellyfin server connects their own account once. After that it runs by itself: finish a movie, or the last episode of a season, and it shows up in PopFeed with poster art and credits. Play a song and it shows up on teal.fm.
 
 Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plugin.
 
@@ -17,11 +17,14 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 - **Keeps trying** - a movie watch that cannot be posted (server down) is queued and retried with the real watch time
 - **Stays connected** - sessions are renewed in the background, so you do not have to sign in again
 - **TMDb art and credits** - posters, backdrops, director or network
-- **Coming next** - music to [teal.fm](https://teal.fm) and books to [BookHive](https://bookhive.buzz). The permissions are asked for at the first sign-in, so these will turn on with an update, without connecting again
+- **Music** - songs go to [teal.fm](https://teal.fm) once you have heard half of them (up to 4 minutes; short songs all the way), teal.fm's own rule. While you listen, teal.fm shows what is playing. Each user can switch music or now playing off. Failed plays are queued and retried
+- **Coming next** - books to [BookHive](https://bookhive.buzz). The permission is asked for at the first sign-in, so it will turn on with an update, without connecting again
 
 ## What gets created
 
-For each movie or show, one `social.popfeed.feed.listItem` record on your own account:
+**Music:** one `fm.teal.feed.play` per song heard (track, artists, album, length, MusicBrainz IDs when Jellyfin has them, start time), and `fm.teal.actor.status` for now playing. The records name Jellyfin (`https://jellyfin.org`) as the music service; your server's address is never published.
+
+**Movies and TV:** for each movie or show, one `social.popfeed.feed.listItem` record on your own account:
 
 | Field | Example |
 |-------|---------|
@@ -89,11 +92,15 @@ Then re-add the repository URL and install again.
 
 ## How It Works
 
+Movies and TV:
+
 1. A playback session ends in Jellyfin
 2. For a movie, the plugin checks it was watched to **90%+** (Jellyfin's own resume threshold). For a TV show, starting it adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows
 3. For each user in the session who has connected an account, it looks up the item (title, year, TMDb ID, genres) and, with a TMDb key, the poster, IMDb ID and director or network
 4. It checks that user's account for a record with the same TMDb ID
 5. If there is none, it creates a `social.popfeed.feed.listItem`; if the item was on a watchlist, that entry is removed
+
+Music: when a song starts, the plugin sets your teal.fm now playing, which ends by itself shortly after the song would. When it stops, it checks how long you listened. Heard enough, it writes a play with the time you started it. About 20 seconds after the last song, now playing is cleared. Audiobooks are not sent to teal.fm.
 
 ## Building from Source
 
@@ -119,7 +126,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For mor
 - [x] Dashboard settings with persistent config
 - [x] Sign in with OAuth, one account per Jellyfin user (2.0)
 - [x] Retry queue for movie watches (1.3)
-- [ ] Music to teal.fm (2.1)
+- [x] Music to teal.fm, with now playing (2.1)
 - [ ] Books and audiobooks to BookHive and PopFeed (2.2)
 - [ ] Retry queue for TV shows
 - [ ] Customizable log text
@@ -128,6 +135,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection. For mor
 
 | Version | Changes |
 |---------|---------|
+| 2.1.0 | Music to teal.fm: plays once you have heard half a song (up to 4 minutes), now playing while you listen. Both on by default, switches per user on the Connect page. Failed plays are retried. No new sign-in needed. |
 | 2.0.0 | Renamed to Atmosphere Sync. Sign in with your Atmosphere account (OAuth), one account per Jellyfin user, new admin page and a Connect page for every user, sessions renewed in the background. Needs Jellyfin 12. 1.x settings and the queue move over by themselves. |
 | 1.3.0 | A movie watch that cannot be posted (PDS down, login expired) is kept in a small queue file and retried every few minutes, with the real watch time. It waits up to 14 days. Movies only. TV shows are not queued yet. |
 | 1.2.3 | Watched movies and finished shows now carry `completedAt`, the way the PopFeed app writes them. This fills the PopFeed Diary date. It does not create "marked as watched" entries in PopFeed Activity: those need PopFeed's own server to write the record. |

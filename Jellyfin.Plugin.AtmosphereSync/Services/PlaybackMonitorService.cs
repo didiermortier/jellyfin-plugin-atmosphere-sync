@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
@@ -16,6 +17,7 @@ namespace Jellyfin.Plugin.AtmosphereSync.Services;
 /// <summary>
 /// Listens to playback and syncs for every user in the session who has connected an account.
 /// Movies: on 90%+ completion. TV: on start (new show or new season) and on the last episode of a season.
+/// Music: now playing on start, a play on stop when heard long enough (see MusicService).
 /// </summary>
 public class PlaybackMonitorService : IHostedService, IDisposable
 {
@@ -24,17 +26,20 @@ public class PlaybackMonitorService : IHostedService, IDisposable
     private readonly ISessionManager _sessionManager;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly AccountStore _store;
+    private readonly MusicService _music;
     private readonly ILogger<PlaybackMonitorService> _logger;
 
     public PlaybackMonitorService(
         ISessionManager sessionManager,
         IServiceScopeFactory scopeFactory,
         AccountStore store,
+        MusicService music,
         ILogger<PlaybackMonitorService> logger)
     {
         _sessionManager = sessionManager;
         _scopeFactory = scopeFactory;
         _store = store;
+        _music = music;
         _logger = logger;
     }
 
@@ -57,6 +62,14 @@ public class PlaybackMonitorService : IHostedService, IDisposable
     {
         try
         {
+            if (MusicService.IsSong(e.Item))
+            {
+                var position = TimeSpan.FromTicks(Math.Max(e.PlaybackPositionTicks ?? 0, 0));
+                foreach (var userId in ConnectedUsers(e))
+                    await _music.OnTrackStartedAsync(userId, SessionKey(e), (Audio)e.Item, position);
+                return;
+            }
+
             if (e.Item is not Episode) return;
             foreach (var userId in ConnectedUsers(e))
                 await RunAsync(s => s.OnTvPlaybackDetectedAsync(userId, e.Item, isFinished: false));
@@ -71,6 +84,13 @@ public class PlaybackMonitorService : IHostedService, IDisposable
     {
         try
         {
+            if (MusicService.IsSong(e.Item))
+            {
+                foreach (var userId in ConnectedUsers(e))
+                    await _music.OnTrackStoppedAsync(userId, SessionKey(e), (Audio)e.Item, e.PlaybackPositionTicks, e.PlayedToCompletion);
+                return;
+            }
+
             if (e.Item == null || (e.Item is not Movie && e.Item is not Episode)) return;
 
             var totalTicks = e.Item.RunTimeTicks ?? 0;
@@ -99,6 +119,8 @@ public class PlaybackMonitorService : IHostedService, IDisposable
         if (ids.Count == 0 && e.Session != null && e.Session.UserId != Guid.Empty) ids.Add(e.Session.UserId);
         return ids.Distinct().Where(id => _store.Get(id) != null).ToArray();
     }
+
+    private static string SessionKey(PlaybackProgressEventArgs e) => e.Session?.Id ?? e.DeviceId ?? string.Empty;
 
     private async Task RunAsync(Func<IPopFeedService, Task> work)
     {
