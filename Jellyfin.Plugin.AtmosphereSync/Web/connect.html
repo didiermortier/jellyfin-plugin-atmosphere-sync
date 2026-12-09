@@ -14,6 +14,9 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 520px; margin: 0 auto; padding: 32px 20px 48px; }
   h1 { font-size: 26px; margin: 0 0 4px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; }
+  .brand h1 { margin: 0; }
+  .brand svg { flex: none; }
   .lead { color: var(--muted); margin: 0 0 24px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
   .card h2 { font-size: 17px; margin: 0 0 12px; }
@@ -63,7 +66,7 @@
 </head>
 <body>
 <main>
-  <h1>Atmosphere Sync</h1>
+  <div class="brand"><!-- mark:start --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="40" height="40" role="img" aria-label="Atmosphere Sync"><defs><linearGradient id="asCon-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B1F48"/><stop offset="1" stop-color="#2C3A78"/></linearGradient><clipPath id="asCon-tile"><rect width="240" height="240" rx="54"/></clipPath><linearGradient id="asCon-pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFA45C"/><stop offset="1" stop-color="#F2668B"/></linearGradient><clipPath id="asCon-planet"><circle cx="120" cy="120" r="50"/></clipPath></defs><rect width="240" height="240" rx="54" fill="url(#asCon-bg)"/><g clip-path="url(#asCon-tile)"><g transform="rotate(-22 120 120)"><ellipse cx="120" cy="120" rx="98" ry="30" fill="none" stroke="#9ED3FF" stroke-width="9"/><circle cx="120" cy="120" r="50" fill="url(#asCon-pl)"/><path d="M 22,120 A 98 30 0 0 0 218,120" fill="none" stroke="#1B1F48" stroke-width="15" clip-path="url(#asCon-planet)"/><path d="M 22,120 A 98 30 0 0 0 218,120" fill="none" stroke="#9ED3FF" stroke-width="9"/><circle cx="59.24" cy="143.55" r="9" fill="#FFF4E6"/><circle cx="215.06" cy="127.2" r="7" fill="#FFF4E6"/></g></g></svg><!-- mark:end --><h1>Atmosphere Sync</h1></div>
   <p class="lead">Share what you watch in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky or PopFeed. Connect once, and it runs by itself.</p>
 
   <div id="msg" class="msg hide"></div>

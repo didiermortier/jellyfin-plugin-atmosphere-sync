@@ -1,144 +1,145 @@
 #!/usr/bin/env python3
 """
-Jellyfin2PopFeed mark generator.
+Atmosphere Sync mark generator - single source of truth for the plugin logo.
 
-Rebuilds the approved square mark (color, black, white) from the real source
-logos in sources/:
-  - sources/jellyfin-icon-transparent.svg   (Jellyfin's official icon, CC BY-SA 4.0,
-    from github.com/jellyfin/jellyfin-ux)
-  - sources/popfeed-icon-traced.svg         (PopFeed's real app-icon artwork,
-    traced from their App Store icon with potrace)
+The mark ("Orbit", picked by Didier on 2026-12-09 from round 1 of the logo study):
+a warm planet with one ring on a night-blue rounded tile. The two cream dots on the
+ring are your films, songs and books travelling round to your account.
+Geometry is frozen: it is the exact drawing from the approved study
+(~/Hermes/Agents/dev/atmosphere-sync-logo/round-01/template.html, function orbit).
 
-The mark: a rounded organic "blob" badge, diagonally split into Jellyfin's
-gradient (top-left) and PopFeed's indigo (bottom-right), with a simplified
-solid silhouette of each brand's icon on top (white), and a "2" straddling the
-seam (standing in for "Jellyfin2PopFeed" / "to").
+Run from this folder:
+    uv run --with resvg-py python3 generate.py          # write everything
+    uv run --with resvg-py python3 generate.py --check  # fail if any output is stale
 
-Run with:
-    uv run --with resvg-py --with pillow python3 generate.py
-
-Outputs (this directory):
-    jellyfin2popfeed-mark.svg / .png        - full color
-    jellyfin2popfeed-mark-black.svg / .png  - single-ink, for light backgrounds
-    jellyfin2popfeed-mark-white.svg / .png  - single-ink, for dark backgrounds
-
-Do not hand-edit the path data below - it is copied verbatim from the traced
-source files. Change SOURCE SVGs instead, or edit only the layout constants
-(JF1, JF2, PF, blob_path, shift/scale values).
+Writes:
+    atmosphere-sync-mark.svg / .png        full colour on its tile (1024 px)
+    atmosphere-sync-mark-black.svg / .png  single ink, no tile, for light backgrounds
+    atmosphere-sync-mark-white.svg / .png  single ink, no tile, for dark backgrounds
+    ../icon.svg                            = atmosphere-sync-mark.svg
+    ../Jellyfin.Plugin.AtmosphereSync/thumb.png   catalog image (= the colour PNG)
+    the inline mark between <!-- mark:start --> and <!-- mark:end --> in the admin
+    page and the Connect page (Web/Configuration.html, Web/connect.html)
 """
 import os
 import re
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SOURCES = os.path.join(HERE, "sources")
+REPO = os.path.dirname(HERE)
+PLUGIN = os.path.join(REPO, "Jellyfin.Plugin.AtmosphereSync")
 
-# ---- real brand colors (sourced, not guessed) -----------------------------
-JF1, JF2 = "#AA5CC3", "#00A4DC"   # Jellyfin's official gradient (jellyfin.org/docs/general/contributing/branding)
-PF = "#533EE5"                     # PopFeed's real app-icon background, sampled from their iTunes artwork
+# ---- palette (locked with the mark) -------------------------------------------
+NIGHT1 = "#1B1F48"  # tile top, and the gap where the ring passes in front of the planet
+NIGHT2 = "#2C3A78"  # tile bottom
+ROSE = "#F2668B"
+AMBER = "#FFA45C"
+SKY = "#9ED3FF"
+CREAM = "#FFF4E6"
 
-# ---- approved layout constants (frozen - matches the signed-off draft) ----
-BLOB_PATH = ("M150,10 C218,8 280,48 290,118 C298,178 292,252 218,284 "
-             "C150,314 60,298 22,232 C-12,170 -2,84 52,42 "
-             "C84,16 116,12 150,10 Z")
-JF_SHIFT = (-30, -20)
-JF_SCALE = 0.62
-JF_BASE_T = (22, 22)  # centers the raw triangle bbox on the 300x300 canvas before shift
-PF_SHIFT = (35, 35)
-PF_SCALE = 0.75
-PF_BASE_T = (-45.0, -48.1)  # centers the raw traced-pin bbox on the 300x300 canvas before shift
-TWO_SIZE, TWO_Y = 170, 195
-
-
-def _load_jf_solid_outer():
-    """Extract just the TRUE outer boundary of Jellyfin's triangle (drop the
-    inner ring-hole subpath and the center dot) - a solid silhouette reads
-    cleaner than the full hollow ring once only half of it is visible."""
-    svg = open(os.path.join(SOURCES, "jellyfin-icon-transparent.svg")).read()
-    paths = re.findall(r'<path[^>]*d="([^"]+)"[^>]*/>', svg)
-    outer = paths[1]  # id="outer-shape" (paths[0] is id="inner-shape", the small center dot - unused)
-    subpaths = re.findall(r'M[^M]+?z', outer, re.IGNORECASE)
-    return subpaths[0]
+# ---- frozen geometry (240 x 240 design box) --------------------------------------
+RX, RY, ROT = 98, 30, -22   # ring
+PLANET_R = 50
+RING_W, GAP_W = 9, 15
+DOTS = [(120 - RX * 0.62, 120 + RY * 0.785, 9), (120 + RX * 0.97, 120 + RY * 0.24, 7)]
+FRONT = f"M {120 - RX},120 A {RX} {RY} 0 0 0 {120 + RX},120"
 
 
-def _load_pf():
-    svg = open(os.path.join(SOURCES, "popfeed-icon-traced.svg")).read()
-    group_transform = re.search(r'<g transform="([^"]+)"', svg).group(1)
-    path_d = re.search(r'<path d="([^"]+)"', svg).group(1)
-    return group_transform, path_d
+def _n(v):
+    return f"{v:.3f}".rstrip("0").rstrip(".")
 
 
-JF_SOLID_OUTER = _load_jf_solid_outer()
-PF_GROUP_TRANSFORM, PF_PATH_D = _load_pf()
+def mark_color(p="as", size=None):
+    """Full colour on the tile. p prefixes every id so several copies can share one page."""
+    wh = f' width="{size}" height="{size}"' if size else ""
+    dots = "".join(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{r}" fill="{CREAM}"/>' for x, y, r in DOTS)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"{wh} role="img" aria-label="Atmosphere Sync">'
+        f'<defs>'
+        f'<linearGradient id="{p}-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{NIGHT1}"/><stop offset="1" stop-color="{NIGHT2}"/></linearGradient>'
+        f'<clipPath id="{p}-tile"><rect width="240" height="240" rx="54"/></clipPath>'
+        f'<linearGradient id="{p}-pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{AMBER}"/><stop offset="1" stop-color="{ROSE}"/></linearGradient>'
+        f'<clipPath id="{p}-planet"><circle cx="120" cy="120" r="{PLANET_R}"/></clipPath>'
+        f'</defs>'
+        f'<rect width="240" height="240" rx="54" fill="url(#{p}-bg)"/>'
+        f'<g clip-path="url(#{p}-tile)"><g transform="rotate({ROT} 120 120)">'
+        f'<ellipse cx="120" cy="120" rx="{RX}" ry="{RY}" fill="none" stroke="{SKY}" stroke-width="{RING_W}"/>'
+        f'<circle cx="120" cy="120" r="{PLANET_R}" fill="url(#{p}-pl)"/>'
+        f'<path d="{FRONT}" fill="none" stroke="{NIGHT1}" stroke-width="{GAP_W}" clip-path="url(#{p}-planet)"/>'
+        f'<path d="{FRONT}" fill="none" stroke="{SKY}" stroke-width="{RING_W}"/>'
+        f'{dots}</g></g></svg>'
+    )
 
 
-def build_mark(mode="color", size=1024):
-    """mode: 'color' | 'black' (for light bg) | 'white' (for dark bg)"""
-    jf_cx, jf_cy = (JF_BASE_T[0] + JF_SHIFT[0], JF_BASE_T[1] + JF_SHIFT[1])
-    pf_cx, pf_cy = (PF_BASE_T[0] + PF_SHIFT[0], PF_BASE_T[1] + PF_SHIFT[1])
+def mark_mono(ink, p="asm", size=None):
+    """Single ink, no tile: same planet, ring and dots, the gap knocked out (transparent)."""
+    wh = f' width="{size}" height="{size}"' if size else ""
+    dots = "".join(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{r}" fill="{ink}"/>' for x, y, r in DOTS)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"{wh} role="img" aria-label="Atmosphere Sync">'
+        f'<defs><clipPath id="{p}-planet"><circle cx="120" cy="120" r="{PLANET_R}"/></clipPath>'
+        f'<mask id="{p}-gap" maskUnits="userSpaceOnUse" x="-40" y="-40" width="320" height="320">'
+        f'<rect x="-40" y="-40" width="320" height="320" fill="#fff"/>'
+        f'<path d="{FRONT}" fill="none" stroke="#000" stroke-width="{GAP_W}" clip-path="url(#{p}-planet)"/></mask></defs>'
+        f'<g transform="rotate({ROT} 120 120)">'
+        f'<g mask="url(#{p}-gap)">'
+        f'<ellipse cx="120" cy="120" rx="{RX}" ry="{RY}" fill="none" stroke="{ink}" stroke-width="{RING_W}"/>'
+        f'<circle cx="120" cy="120" r="{PLANET_R}" fill="{ink}"/></g>'
+        f'<path d="{FRONT}" fill="none" stroke="{ink}" stroke-width="{RING_W}"/>'
+        f'{dots}</g></svg>'
+    )
 
-    if mode == "color":
-        bg_jf, bg_pf = "url(#jfGrad)", PF
-        fg_fill = "#ffffff"
-        two_fill, two_stroke = "#0C0E1D", "#ffffff"
-    elif mode == "black":
-        bg_jf = bg_pf = "#000000"
-        fg_fill = "#ffffff"
-        two_fill, two_stroke = "#ffffff", "#000000"
-    elif mode == "white":
-        bg_jf = bg_pf = "#ffffff"
-        fg_fill = "#000000"
-        two_fill, two_stroke = "#000000", "#ffffff"
-    else:
-        raise ValueError(mode)
 
-    jf_group = f'<path d="{JF_SOLID_OUTER}" fill="{fg_fill}"/>'
-    pf_path = f'<path d="{PF_PATH_D}" fill="{fg_fill}"/>'
+# Inline copies in the two pages: (file, size in px, id prefix)
+INLINE = [
+    (os.path.join(PLUGIN, "Web", "Configuration.html"), 44, "asAdm"),
+    (os.path.join(PLUGIN, "Web", "connect.html"), 40, "asCon"),
+]
+MARKER = re.compile(r"(<!-- mark:start -->)(.*?)(<!-- mark:end -->)", re.S)
 
-    two = (f'<text x="150" y="{TWO_Y}" font-family="Arial, Helvetica, sans-serif" font-size="{TWO_SIZE}" '
-           f'font-weight="800" fill="{two_fill}" text-anchor="middle" '
-           f'paint-order="stroke" stroke="{two_stroke}" stroke-width="5">2</text>')
 
-    defs_grad = ""
-    if mode == "color":
-        defs_grad = (f'<linearGradient id="jfGrad" x1="0" y1="0" x2="300" y2="300" gradientUnits="userSpaceOnUse">'
-                     f'<stop offset="0" stop-color="{JF1}"/><stop offset="1" stop-color="{JF2}"/></linearGradient>')
+def outputs():
+    """path -> bytes for every generated file."""
+    from resvg_py import svg_to_bytes
 
-    svg = f'''<svg width="{size}" height="{size}" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    {defs_grad}
-    <clipPath id="blobClip"><path d="{BLOB_PATH}"/></clipPath>
-    <clipPath id="upperLeft"><polygon points="0,0 300,0 0,300"/></clipPath>
-    <clipPath id="lowerRight"><polygon points="300,0 300,300 0,300"/></clipPath>
-  </defs>
-  <g clip-path="url(#blobClip)">
-    <polygon points="0,0 300,0 0,300" fill="{bg_jf}"/>
-    <polygon points="300,0 300,300 0,300" fill="{bg_pf}"/>
-    <g clip-path="url(#upperLeft)">
-      <g transform="translate({jf_cx},{jf_cy}) scale({JF_SCALE})">{jf_group}</g>
-    </g>
-    <g clip-path="url(#lowerRight)">
-      <g transform="translate({pf_cx},{pf_cy}) scale({PF_SCALE}) {PF_GROUP_TRANSFORM}">{pf_path}</g>
-    </g>
-    {two}
-  </g>
-</svg>'''
-    return svg
+    def png(svg, px):
+        sized = svg.replace('viewBox="0 0 240 240"', f'viewBox="0 0 240 240" width="{px}" height="{px}"', 1)
+        return bytes(svg_to_bytes(svg_string=sized))
+
+    out = {}
+    color = mark_color()
+    for name, svg in [("atmosphere-sync-mark", color),
+                      ("atmosphere-sync-mark-black", mark_mono("#000000")),
+                      ("atmosphere-sync-mark-white", mark_mono("#FFFFFF"))]:
+        out[os.path.join(HERE, name + ".svg")] = (svg + "\n").encode()
+        out[os.path.join(HERE, name + ".png")] = png(svg, 1024)
+    out[os.path.join(REPO, "icon.svg")] = (color + "\n").encode()
+    out[os.path.join(PLUGIN, "thumb.png")] = out[os.path.join(HERE, "atmosphere-sync-mark.png")]
+    for path, px, prefix in INLINE:
+        page = open(path, encoding="utf-8").read()
+        if not MARKER.search(page):
+            raise SystemExit(f"no <!-- mark:start --> ... <!-- mark:end --> in {path}")
+        page = MARKER.sub(lambda m: m.group(1) + mark_color(prefix, px) + m.group(3), page, count=1)
+        out[path] = page.encode("utf-8")
+    return out
 
 
 def main():
-    from resvg_py import svg_to_bytes
-
-    names = {"color": "jellyfin2popfeed-mark", "black": "jellyfin2popfeed-mark-black", "white": "jellyfin2popfeed-mark-white"}
-    for mode, name in names.items():
-        svg = build_mark(mode, size=1024)
-        svg_path = os.path.join(HERE, f"{name}.svg")
-        with open(svg_path, "w") as f:
-            f.write(svg)
-        png_bytes = bytes(svg_to_bytes(svg_string=svg))
-        png_path = os.path.join(HERE, f"{name}.png")
-        with open(png_path, "wb") as f:
-            f.write(png_bytes)
-        print("wrote", svg_path, "and", png_path)
+    check = "--check" in sys.argv
+    stale = []
+    for path, data in outputs().items():
+        old = open(path, "rb").read() if os.path.exists(path) else None
+        if old == data:
+            continue
+        if check:
+            stale.append(os.path.relpath(path, REPO))
+        else:
+            with open(path, "wb") as f:
+                f.write(data)
+            print("wrote", os.path.relpath(path, REPO))
+    if check:
+        print("stale:", ", ".join(stale) if stale else "none")
+        sys.exit(1 if stale else 0)
 
 
 if __name__ == "__main__":

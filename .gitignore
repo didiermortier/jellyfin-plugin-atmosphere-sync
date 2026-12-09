@@ -5,3 +5,4 @@ publish/
 *.nupkg
 packages.lock.json
 .DS_Store
+__pycache__/
