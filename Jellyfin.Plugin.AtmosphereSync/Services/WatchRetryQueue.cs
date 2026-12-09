@@ -26,7 +26,7 @@ public class PendingMovieWatch : IQueuedItem
     public string? BackdropUrl { get; set; }
     public string? ImdbId { get; set; }
 
-    /// <summary>When the user finished the movie (UTC). Becomes addedAt and completedAt.</summary>
+    /// <summary>When the user finished the movie (UTC). Becomes the list item's addedAt and the log's date.</summary>
     public DateTime WatchedAt { get; set; }
 
     /// <summary>Record key of this viewing's social.popfeed.feed.log, fixed before the first try. Null in queues from before 2.3.</summary>

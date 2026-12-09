@@ -502,15 +502,9 @@ public class PopFeedService : IPopFeedService
         value["listUri"] = toListUri;
         value["listType"] = toListType;
         value["addedAt"] = now;
-        if (toListType == "watched_tv_shows")
-        {
-            value["completedAt"] = now;
-        }
-        else
-        {
-            value.Remove("completedAt");
-            value["startedAt"] = now;
-        }
+        // No completedAt on a finished show: PopFeed's diary would list it as an extra entry next to the episode logs.
+        value.Remove("completedAt");
+        if (toListType != "watched_tv_shows") value["startedAt"] = now;
         if (sourceLogUri != null) value["sourceLogUri"] = sourceLogUri;
 
         // Create in the new list FIRST, then delete the old record

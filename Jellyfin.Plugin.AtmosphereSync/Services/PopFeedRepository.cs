@@ -202,9 +202,9 @@ public class PopFeedRepository
             ["title"] = movieTitle,
             ["listUri"] = a.WatchedMoviesListUri,
             ["listType"] = "watched_movies",
-            ["addedAt"] = now,
-            // The PopFeed app writes completedAt for every watched title.
-            ["completedAt"] = now
+            // No completedAt: PopFeed's diary shows a list item with completedAt as an entry of its own
+            // ("legacy"), next to the log, so the movie would appear twice. The log is the diary entry.
+            ["addedAt"] = now
         };
         if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = ListDate(releaseDate);
         if (genres != null && genres.Count > 0) item["genres"] = genres;
@@ -395,9 +395,9 @@ public class PopFeedRepository
             ["listType"] = listType,
             ["addedAt"] = now
         };
-        // A finished show (watched list) gets completedAt like the app writes it; currently watching gets startedAt.
-        if (listType == "watched_tv_shows") item["completedAt"] = now;
-        else item["startedAt"] = now;
+        // Currently watching gets startedAt. A finished show gets no completedAt: PopFeed's diary would show
+        // the show as an extra entry next to the episode logs (see LogMovieWatchAsync).
+        if (listType != "watched_tv_shows") item["startedAt"] = now;
         if (watchedEpisodes != null && watchedEpisodes.Count > 0) item["watchedEpisodes"] = watchedEpisodes;
         if (!string.IsNullOrEmpty(sourceLogUri)) item["sourceLogUri"] = sourceLogUri;
         if (!string.IsNullOrEmpty(releaseDate)) item["releaseDate"] = ListDate(releaseDate);

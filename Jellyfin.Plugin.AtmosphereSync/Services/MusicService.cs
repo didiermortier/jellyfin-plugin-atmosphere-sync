@@ -45,7 +45,9 @@ public class MusicService
     // (user, item) -> when its last play was handled. A stop without a start for a song handled moments
     // ago is the same play reported twice. Playing a song again always sends a new start.
     private readonly ConcurrentDictionary<(Guid, Guid), DateTime> _recent = new();
-    private static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(10);
+    // A stop without a start for a song posted this recently is the same play reported again. Feishin 1.17 sent
+    // one 10 minutes after the real stop. A real replay always sends a new start, so a long window is safe.
+    private static readonly TimeSpan RepeatWindow = TimeSpan.FromHours(3);
 
     public MusicService(AccountStore store, TealRepository teal, PlayRetryQueue queue, ILogger<MusicService> logger)
     {
