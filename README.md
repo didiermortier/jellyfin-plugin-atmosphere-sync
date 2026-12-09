@@ -1,6 +1,6 @@
 <p align="center"><img src="icon.svg" width="128" height="128" alt="Atmosphere Sync logo: a warm planet with one ring on a night-blue tile"></p>
 
-# Atmosphere Sync
+# Atmosphere Sync for Jellyfin
 
 Share what you watch and hear in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky, [PopFeed](https://popfeed.social), [teal.fm](https://teal.fm) or [BookHive](https://bookhive.buzz). Each person on your Jellyfin server connects their own account once. After that it runs by itself: finish a movie, or the last episode of a season, and it shows up in PopFeed with poster art and credits. Play a song and it shows up on teal.fm. Listen to an audiobook and BookHive shows you reading it.
 
@@ -62,8 +62,9 @@ Needs **Jellyfin 12**. Jellyfin 10.11 servers stay on Jellyfin2PopFeed 1.3.
 1. In Jellyfin, go to **Dashboard > Plugins > Repositories**
 2. Click **+** and add this URL:
    ```
-   https://raw.githubusercontent.com/didiermortier/jellyfin2popfeed-plugin/main/manifest.json
+   https://raw.githubusercontent.com/didiermortier/jellyfin-plugin-atmosphere-sync/main/manifest.json
    ```
+   Added the old `jellyfin2popfeed-plugin` address before? It keeps working (GitHub forwards it), but you can swap it for this one.
 3. Go to **Catalog**, find **Atmosphere Sync**, click **Install**
 4. Restart Jellyfin
 
@@ -122,8 +123,8 @@ Audiobooks: when you stop listening, the plugin works out how far in you are. Pa
 
 ```bash
 # Install the .NET 10 SDK, then:
-git clone https://github.com/didiermortier/jellyfin2popfeed-plugin.git
-cd jellyfin2popfeed-plugin
+git clone https://github.com/didiermortier/jellyfin-plugin-atmosphere-sync.git
+cd jellyfin-plugin-atmosphere-sync
 dotnet build Jellyfin.Plugin.AtmosphereSync/Jellyfin.Plugin.AtmosphereSync.csproj -c Release
 ```
 
@@ -155,6 +156,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 
 | Version | Changes |
 |---------|---------|
+| 2.4.1 | New logo (a planet with one ring), also on the settings page and the Connect page. The GitHub repository is now `jellyfin-plugin-atmosphere-sync`; the old address forwards. |
 | 2.4.0 | Watchlist from your library: switch on *Watchlist* on your Connect page and the movies and shows in Jellyfin you have not seen go on your PopFeed watchlists, and come off once watched or deleted. Your own watchlist entries are never touched. Off by default. The first 2.x release: 2.0 to 2.3 below were not published on their own, so 2.4.0 brings all of them. Anyone who connected with a 2.x test build should click **Connect** once more, so the diary entries of 2.3 are allowed on every server. |
 | 2.3.0 | PopFeed diary: every movie and TV episode you finish is a diary entry, and watching again counts as a rewatch. Episodes are ticked off on the show, like in the PopFeed app. A scheduled task (Atmosphere Sync > Fill in watched TV episodes on PopFeed, run by hand) ticks off the episodes you watched before. New list items use PopFeed's own date and credit formats. No new sign-in needed. |
 | 2.2.0 | Audiobooks to BookHive: reading after 5 minutes with your progress, finished at 95%. Existing BookHive books are updated, not duplicated. On by default, a switch per user. No new sign-in needed. |

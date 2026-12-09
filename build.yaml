@@ -1,7 +1,7 @@
 ---
 name: "Atmosphere Sync"
 guid: "5f3e8a1c-2b7d-4e9f-a6c3-d1e4f8a2b9c5"
-version: "2.4.0.0"
+version: "2.4.1.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 owner: "didiermortier"
@@ -17,6 +17,7 @@ category: "General"
 artifacts:
   - "Jellyfin.Plugin.AtmosphereSync.dll"
 changelog: >
+  v2.4.1 - New logo, also on the settings and Connect pages.
   v2.4.0 - First 2.x release. Watchlist: switch it on and the movies and shows in Jellyfin
   you have not seen go on your PopFeed watchlists, and come off once watched (off by default).
   v2.3.0 - PopFeed diary: every movie and TV episode you finish is a diary entry, and
