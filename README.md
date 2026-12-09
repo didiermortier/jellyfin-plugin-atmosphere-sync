@@ -1,3 +1,5 @@
+<p align="center"><img src="icon.svg" width="128" height="128" alt="Atmosphere Sync logo: a warm planet with one ring on a night-blue tile"></p>
+
 # Atmosphere Sync
 
 Share what you watch and hear in Jellyfin on your Atmosphere account, the one you use for Bluesky, Eurosky, [PopFeed](https://popfeed.social), [teal.fm](https://teal.fm) or [BookHive](https://bookhive.buzz). Each person on your Jellyfin server connects their own account once. After that it runs by itself: finish a movie, or the last episode of a season, and it shows up in PopFeed with poster art and credits. Play a song and it shows up on teal.fm. Listen to an audiobook and BookHive shows you reading it.

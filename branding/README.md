@@ -1,35 +1,34 @@
-# Jellyfin2PopFeed branding
+# Atmosphere Sync branding
 
-The plugin mark: a diagonal mashup of the two real brand icons it bridges,
-with a "2" straddling the seam (Jellyfin **2** PopFeed).
+The plugin mark, "Orbit": a warm planet with one ring on a night-blue rounded tile.
+The two cream dots on the ring are your films, songs and books travelling round to
+your account. Picked by Didier on 2026-12-09 from a round of five directions.
 
 ## Files
 
 | File | Use |
 |---|---|
-| `jellyfin2popfeed-mark.svg` / `.png` | full color, square - used as `icon.svg` (repo root) and the plugin's catalog thumbnail (`thumb.png`) |
-| `jellyfin2popfeed-mark-black.svg` / `.png` | single-ink black, for light backgrounds (favicons, print) |
-| `jellyfin2popfeed-mark-white.svg` / `.png` | single-ink white, for dark backgrounds |
-| `generate.py` | regenerates all of the above from `sources/` - single source of truth |
-| `sources/` | the real upstream artwork the mark is built from |
+| `atmosphere-sync-mark.svg` / `.png` | full colour on its tile, 1024 px. Also written as `icon.svg` (repo root, README) and `Jellyfin.Plugin.AtmosphereSync/thumb.png` (the catalog image) |
+| `atmosphere-sync-mark-black.svg` / `.png` | single ink, no tile, for light backgrounds |
+| `atmosphere-sync-mark-white.svg` / `.png` | single ink, no tile, for dark backgrounds |
+| `generate.py` | writes all of the above, plus the inline logo in the admin page and the Connect page |
+| `legacy-jellyfin2popfeed/` | the 1.x mark (Jellyfin2PopFeed), kept for the record |
 
-Regenerate with:
+Regenerate, then check nothing is stale:
 
 ```
 cd branding
-uv run --with resvg-py --with pillow python3 generate.py
+uv run --with resvg-py python3 generate.py
+uv run --with resvg-py python3 generate.py --check
 ```
 
-## Sources and licensing
+## Locked
 
-- `sources/jellyfin-icon-transparent.svg` - Jellyfin's official icon, pulled
-  verbatim from `github.com/jellyfin/jellyfin-ux` (`branding/SVG/icon-transparent.svg`),
-  licensed **CC BY-SA 4.0**. Real gradient (`#AA5CC3` -> `#00A4DC`), not re-created by hand.
-- `sources/popfeed-icon-traced.svg` - traced from PopFeed's real App Store icon
-  (`sources/popfeed-icon-original.jpg`, via the iTunes Search API) using `potrace`.
-  Background color `#533EE5` sampled directly from the icon's pixels.
+- Palette: night `#1B1F48` to `#2C3A78` (tile), planet amber `#FFA45C` to rose `#F2668B`,
+  ring sky `#9ED3FF`, dots cream `#FFF4E6`.
+- Geometry: 240 x 240 design box, tile corner radius 54, planet radius 50, ring 98 x 30
+  tilted -22 degrees, ring width 9, gap 15 where the ring passes in front of the planet.
+- Change the constants at the top of `generate.py`, never the outputs.
 
-Jellyfin's branding guide asks that their logo shape not be reused inside another
-logo without permission (gradient use is explicitly permitted). This mark does
-reuse the actual triangle shape - a deliberate choice for this small fan plugin,
-made knowingly after checking the guideline, not an oversight.
+No other brand's artwork is used. The mark keeps away from Jellyfin's triangle and
+gradient, Bluesky's butterfly and the atproto "@".
