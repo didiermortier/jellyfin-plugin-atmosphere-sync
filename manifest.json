@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/didiermortier/jellyfin-plugin-atmosphere-sync/main/Jellyfin.Plugin.AtmosphereSync/thumb.png",
         "versions": [
             {
+                "version": "2.4.2.0",
+                "changelog": "Settings page: the Save button is now at the bottom and saves the whole page, so the public address is not left unsaved by mistake. No other changes, no new sign-in.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/didiermortier/jellyfin-plugin-atmosphere-sync/releases/download/v2.4.2/Jellyfin.Plugin.AtmosphereSync.zip",
+                "checksum": "eb00b76ca563e9fd698f72adc8df06ef",
+                "timestamp": "2026-12-17T20:17:00Z"
+            },
+            {
                 "version": "2.4.1.0",
                 "changelog": "New logo (a planet with one ring), also on the settings page and on each user's Connect page. No other changes, no new sign-in. The repository is now jellyfin-plugin-atmosphere-sync; the old address keeps working.",
                 "targetAbi": "12.0.0.0",
