@@ -75,7 +75,7 @@ Needs **Jellyfin 12**. Jellyfin 10.11 servers stay on Jellyfin2PopFeed 1.3.
 1. Go to **Dashboard > Plugins > Atmosphere Sync**
 2. Check the **public address** of your server, for example `https://media.example.com`. It must be https without a port, and reachable from the internet: Atmosphere servers send people back to it after they sign in. Leave it empty if your server is only on your home network; people then connect with an app password
 3. Optional: a **TMDb API key** for posters and credits (free at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api))
-4. Click **Save**. The page checks that the address works
+4. Click **Save** at the bottom of the page. The page checks that the address works
 5. Send the **Connect link** to the people on your server
 
 **Everybody, once:**
@@ -156,6 +156,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 
 | Version | Changes |
 |---------|---------|
+| 2.4.2 | Settings page: the Save button is now at the bottom and saves the whole page, so the public address is not left unsaved by mistake. |
 | 2.4.1 | New logo (a planet with one ring), also on the settings page and the Connect page. The GitHub repository is now `jellyfin-plugin-atmosphere-sync`; the old address forwards. |
 | 2.4.0 | Watchlist from your library: switch on *Watchlist* on your Connect page and the movies and shows in Jellyfin you have not seen go on your PopFeed watchlists, and come off once watched or deleted. Your own watchlist entries are never touched. Off by default. The first 2.x release: 2.0 to 2.3 below were not published on their own, so 2.4.0 brings all of them. Anyone who connected with a 2.x test build should click **Connect** once more, so the diary entries of 2.3 are allowed on every server. |
 | 2.3.0 | PopFeed diary: every movie and TV episode you finish is a diary entry, and watching again counts as a rewatch. Episodes are ticked off on the show, like in the PopFeed app. A scheduled task (Atmosphere Sync > Fill in watched TV episodes on PopFeed, run by hand) ticks off the episodes you watched before. New list items use PopFeed's own date and credit formats. No new sign-in needed. |
