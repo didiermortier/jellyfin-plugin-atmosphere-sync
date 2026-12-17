@@ -98,7 +98,7 @@ function load(page) {
             urlStatus.textContent = status.publicServerUrlProblem;
             urlStatus.style.color = '#ff9f0a';
         } else {
-            urlStatus.textContent = status.publicServerUrl ? '' : 'Not saved yet. Check the address above and press Save.';
+            urlStatus.textContent = status.publicServerUrl ? '' : 'Not saved yet. Check the address above and press Save at the bottom of the page.';
             urlStatus.style.color = '#ff9f0a';
         }
 
@@ -133,6 +133,9 @@ export default function (view) {
         }).catch(function (e) {
             message(view, e.message, 'bad');
             Dashboard.hideLoadingMsg();
+        }).then(function () {
+            // Save sits at the bottom; the result shows in the message box at the top.
+            view.querySelector('#asMessage').scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
         return false;
     });

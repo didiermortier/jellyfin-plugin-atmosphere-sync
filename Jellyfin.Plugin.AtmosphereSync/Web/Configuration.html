@@ -17,7 +17,8 @@
                 </a>
             </div>
 
-            <form id="asSettingsForm" class="verticalSection">
+            <form id="asSettingsForm">
+            <div class="verticalSection">
                 <h2 class="sectionTitle">Server</h2>
                 <div class="inputContainer">
                     <input is="emby-input" id="asPublicUrl" type="url" label="Public address of this Jellyfin server" placeholder="https://media.example.com" />
@@ -28,8 +29,7 @@
                     <input is="emby-input" id="asTmdbKey" type="password" label="TMDb API key" autocomplete="off" />
                     <div class="fieldDescription">Adds posters, the director and season data. Free at <a class="button-link" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a>. Leave empty to keep the saved key.</div>
                 </div>
-                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
-            </form>
+            </div>
 
             <div class="verticalSection">
                 <h2 class="sectionTitle">Users</h2>
@@ -40,6 +40,9 @@
                 </div>
                 <div id="asUsers" class="paperList"></div>
             </div>
+
+            <button is="emby-button" type="submit" class="raised button-submit block" style="margin-top: 2em;"><span>Save</span></button>
+            </form>
         </div>
     </div>
 </div>

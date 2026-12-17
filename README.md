@@ -75,7 +75,7 @@ Needs **Jellyfin 12**. Jellyfin 10.11 servers stay on Jellyfin2PopFeed 1.3.
 1. Go to **Dashboard > Plugins > Atmosphere Sync**
 2. Check the **public address** of your server, for example `https://media.example.com`. It must be https without a port, and reachable from the internet: Atmosphere servers send people back to it after they sign in. Leave it empty if your server is only on your home network; people then connect with an app password
 3. Optional: a **TMDb API key** for posters and credits (free at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api))
-4. Click **Save**. The page checks that the address works
+4. Click **Save** at the bottom of the page. The page checks that the address works
 5. Send the **Connect link** to the people on your server
 
 **Everybody, once:**
