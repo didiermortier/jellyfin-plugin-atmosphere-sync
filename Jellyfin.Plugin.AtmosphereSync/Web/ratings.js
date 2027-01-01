@@ -19,6 +19,9 @@
         '.asr-side{display:inline-flex;flex-wrap:wrap;align-items:center;column-gap:.9em}',
         '.asr-btn{background:none;border:0;padding:0 .1em;min-height:44px;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}',
         '.asr-btn:focus-visible,.layout-tv .asr-btn:focus{outline:2px solid var(--jf-palette-primary-main,#00a4dc);outline-offset:2px;border-radius:4px}',
+        '.asr-all{display:flex;align-items:center}',
+        '.asr-all svg{width:1.35em;height:1.35em;margin-inline-end:.25em;flex:none}',
+        '.asr-all small{opacity:.75;margin-inline-start:.35em;font-size:.82em}',
         '.asr-note{opacity:.75;font-size:.92em}',
         '.asr [hidden],.asr-dlg [hidden]{display:none!important}',
         '.asr-dlg{width:min(34em,calc(100vw - 2em));max-height:calc(100vh - 2em);box-sizing:border-box;padding:1.4em;border:0;border-radius:12px;font:inherit;color:var(--jf-palette-text-primary,#fff);background:var(--jf-palette-background-paper,#202020)}',
@@ -173,13 +176,14 @@
         var label = el('span', 'asr-label', 'Your rating');
         var side = el('span', 'asr-side');
         var clear = button('asr-btn', 'Clear', function () { rate(null); });
+        var share = button('asr-btn', 'Put on PopFeed', function () { rate(state.rating); });
         var action = button('asr-btn', '', function () { if (onAction) onAction(); });
         var note = el('span', 'asr-note');
         note.setAttribute('role', 'status');
         var state = null, review = null, onAction = null, timer = null, turn = 0;
         var stars = Stars(rate, function (on) { if (on) say('Left and right to choose, OK to keep'); else render(); });
         clear.setAttribute('aria-label', 'Clear your rating');
-        [clear, action, note].forEach(function (x) { x.hidden = true; side.appendChild(x); });
+        [clear, share, action, note].forEach(function (x) { x.hidden = true; side.appendChild(x); });
         [label, stars.root, side].forEach(function (x) { root.appendChild(x); });
 
         function say(text) { note.textContent = text || ''; note.hidden = !text; }
@@ -193,6 +197,7 @@
             stars.set(state.rating);
             label.textContent = state.played && !state.rating ? 'How was it?' : 'Your rating';
             clear.hidden = !state.rating;
+            share.hidden = true;
 
             if (!state.sharing) {
                 // Quiet until there is something to share.
@@ -203,7 +208,9 @@
             if (!state.known) { offer('', null); say(state.rating ? 'Saved in Jellyfin only. PopFeed cannot tell which title this is.' : ''); return; }
             if (state.needsReconnect) offer('Connect again to share', openConnect);
             else offer(review ? 'Edit your review' : 'Write a review', openReview);
-            say({ pending: 'Sending to PopFeed', waiting: state.needsReconnect ? 'Waiting until you connect again' : 'Saved. PopFeed gets it later', shared: 'On PopFeed' }[state.status]);
+            // Stars from before sharing was on, from a like or an import: theirs to share, never by itself.
+            share.hidden = !state.rating || state.status !== 'none' || state.needsReconnect;
+            say({ pending: 'Sending to PopFeed', waiting: state.needsReconnect ? 'Waiting until you connect again' : 'Saved. PopFeed gets it later', shared: 'On PopFeed', none: state.rating ? 'Saved in Jellyfin only' : '' }[state.status]);
         }
 
         function follow() {
@@ -226,6 +233,7 @@
             var old = state.rating, mine = ++turn;
             state.rating = r;
             render();
+            share.hidden = true;
             say('');
             call('POST', itemId, { rating: r }).then(function (s) {
                 if (mine !== turn) return;
@@ -345,6 +353,40 @@
         }).catch(function () { /* saving says it if the server is away */ });
     }
 
+    // ---- What everybody thinks ----------------------------------------------------------------------------------
+    // One more score in Jellyfin's own line of scores, in its 0-10 scale.
+
+    var PLANET = '<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-22 12 12)"><ellipse cx="12" cy="12" rx="11" ry="3.6" fill="none" stroke="#9ed3ff" stroke-width="1.6"/>' +
+        '<circle cx="12" cy="12" r="6" fill="#f5825f"/><path d="M1 12a11 3.6 0 0 0 22 0" fill="none" stroke="#9ed3ff" stroke-width="1.6"/></g></svg>';
+
+    function showScore(view, itemId) {
+        if (view.asrWatch) { view.asrWatch.disconnect(); view.asrWatch = null; }
+        Array.prototype.forEach.call(view.querySelectorAll('.asr-all'), function (x) { x.remove(); });
+        var mine = view.asrTurn = (view.asrTurn || 0) + 1;
+        call('GET', itemId + '/Everyone').then(function (s) {
+            var line = view.querySelector('.itemMiscInfo-primary');
+            if (!s || !s.average || !line || !view.isConnected || mine !== view.asrTurn) return;
+            var text = s.average.toFixed(1) + ' out of 10 on PopFeed, from ' + s.total + (s.total === 1 ? ' rating' : ' ratings');
+            var chip = el('div', 'mediaInfoItem asr-all');
+            chip.title = text;
+            chip.setAttribute('role', 'img');
+            chip.setAttribute('aria-label', text);
+            chip.innerHTML = PLANET;
+            chip.appendChild(el('span', '', s.average.toFixed(1)));
+            chip.appendChild(el('small', '', '(' + s.total + ')'));
+            function place() {
+                if (line.contains(chip)) return;
+                var scores = line.querySelectorAll('.starRatingContainer,.mediaInfoCriticRating');
+                line.insertBefore(chip, scores.length ? scores[scores.length - 1].nextSibling : null);
+                line.classList.remove('hide'); // Jellyfin hides the line when it has nothing of its own
+            }
+            place();
+            // Jellyfin draws this line again when something about the item changes.
+            view.asrWatch = new MutationObserver(place);
+            view.asrWatch.observe(line, { childList: true });
+        }).catch(function () { /* no score */ });
+    }
+
     // ---- Finding the page ------------------------------------------------------------------------------------
 
     function addStyle() {
@@ -361,6 +403,7 @@
         if (!m || !place || !window.ApiClient || !window.ApiClient.accessToken || !window.ApiClient.accessToken()) return;
         addStyle();
         Array.prototype.forEach.call(view.querySelectorAll('.asr'), function (x) { x.remove(); });
+        showScore(view, m[1]);
         var row = Row(m[1]);
         row.load().then(function (supported) {
             if (supported && view.isConnected && !view.querySelector('.asr')) place.insertBefore(row.root, place.firstChild);

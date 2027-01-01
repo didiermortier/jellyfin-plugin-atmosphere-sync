@@ -38,7 +38,7 @@ public class RatingScriptInjector : IStartupFilter
     private static async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
         if (!HttpMethods.IsGet(context.Request.Method) || !IsIndex(context.Request.Path.Value) ||
-            Plugin.Instance?.Configuration.ShowRatingStars != true)
+            Plugin.Instance?.Configuration is not { } cfg || !(cfg.ShowRatingStars || cfg.ShowPopFeedScore))
         {
             await next(context);
             return;

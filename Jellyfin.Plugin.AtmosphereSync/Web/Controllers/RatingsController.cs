@@ -37,14 +37,16 @@ public class RatingsController : ControllerBase
     private readonly IUserDataManager _userData;
     private readonly AccountStore _store;
     private readonly RatingService _ratings;
+    private readonly PopFeedScores _scores;
 
-    public RatingsController(ILibraryManager library, IUserManager users, IUserDataManager userData, AccountStore store, RatingService ratings)
+    public RatingsController(ILibraryManager library, IUserManager users, IUserDataManager userData, AccountStore store, RatingService ratings, PopFeedScores scores)
     {
         _library = library;
         _users = users;
         _userData = userData;
         _store = store;
         _ratings = ratings;
+        _scores = scores;
     }
 
     /// <summary>The script that draws the stars. Public, like the rest of the web client's files.</summary>
@@ -74,8 +76,19 @@ public class RatingsController : ControllerBase
         if (item == null) return NotFound();
         if (!RatingService.CanRate(item)) return BadRequest(new { message = NotRateable });
         if (request.Rating is < 1 or > 10) return BadRequest(new { message = "A rating is 1 to 10, or empty." });
-        _ratings.SetInJellyfin(userId, item, request.Rating);
+        _ratings.RateOnPage(userId, item, request.Rating);
         return Ok(Describe(userId, item));
+    }
+
+    /// <summary>Everybody's rating on PopFeed. Empty when there is none or the admin switched it off.</summary>
+    [HttpGet("Ratings/{itemId}/Everyone")]
+    public async Task<ActionResult<object>> Everyone([FromRoute] Guid itemId)
+    {
+        var (_, item) = Find(itemId);
+        if (item == null) return NotFound();
+        var work = Plugin.Instance?.Configuration.ShowPopFeedScore == true ? RatingService.WorkOf(item) : null;
+        var score = work == null ? null : await _scores.GetAsync(work);
+        return Ok(new { average = score?.Average, total = score?.Total ?? 0 });
     }
 
     /// <summary>fresh skips the short cache, for when the user is about to edit.</summary>
@@ -146,7 +159,7 @@ public class RatingsController : ControllerBase
         var work = RatingService.WorkOf(item);
         return new
         {
-            supported = RatingService.CanRate(item),
+            supported = RatingService.CanRate(item) && Plugin.Instance?.Configuration.ShowRatingStars == true,
             title = item.Name,
             rating,
             played = data?.Played ?? false,

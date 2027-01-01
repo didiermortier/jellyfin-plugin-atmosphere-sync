@@ -103,6 +103,7 @@ function load(page) {
         }
 
         page.querySelector('#asShowStars').checked = status.showRatingStars;
+        page.querySelector('#asShowScore').checked = status.showPopFeedScore;
 
         const tmdb = page.querySelector('#asTmdbKey');
         tmdb.value = '';
@@ -129,6 +130,7 @@ export default function (view) {
         call('POST', 'Admin/Settings', {
             publicServerUrl: view.querySelector('#asPublicUrl').value,
             showRatingStars: view.querySelector('#asShowStars').checked,
+            showPopFeedScore: view.querySelector('#asShowScore').checked,
             tmdbApiKey: view.querySelector('#asTmdbKey').value
         }).then(function (r) {
             message(view, r.message, r.reachable || !view.querySelector('#asPublicUrl').value ? 'ok' : 'warn');

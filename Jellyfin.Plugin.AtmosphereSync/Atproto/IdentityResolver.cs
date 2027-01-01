@@ -170,4 +170,5 @@ public static class HttpNames
 {
     public const string Atproto = "AtmosphereSync";
     public const string BookHive = "AtmosphereSync-BookHive";
+    public const string PopFeed = "AtmosphereSync-PopFeed";
 }

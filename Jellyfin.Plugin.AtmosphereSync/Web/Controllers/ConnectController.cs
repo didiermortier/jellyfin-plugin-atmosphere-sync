@@ -129,6 +129,8 @@ public class ConnectController : ControllerBase
         var userId = WebHelpers.UserId(User);
         if (userId == Guid.Empty) return Unauthorized();
         var wasOn = _store.Get(userId)?.SyncWatchlist ?? false;
+        // Before the switch goes on: what is rated now was not meant to be shared.
+        if (request.SyncRatings == true && _store.Get(userId) is { SyncRatings: false } before) _ratings.NoteExisting(before);
         var updated = _store.Update(userId, a =>
         {
             if (request.SyncMovies.HasValue) a.SyncMovies = request.SyncMovies.Value;

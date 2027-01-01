@@ -21,6 +21,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Show the stars on movie and show pages in the Jellyfin web client.</summary>
     public bool ShowRatingStars { get; set; } = true;
 
+    /// <summary>Show PopFeed's average next to the other scores there.</summary>
+    public bool ShowPopFeedScore { get; set; } = true;
+
     // --- Pre-2.0 single-account fields. Read once by AccountStore.MigrateLegacy, then cleared. ---
 
     public string AtProtocolHandle { get; set; } = string.Empty;

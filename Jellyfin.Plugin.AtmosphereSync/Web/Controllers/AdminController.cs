@@ -25,6 +25,9 @@ public class ServerSettingsRequest
 
     /// <summary>Null keeps the saved choice.</summary>
     public bool? ShowRatingStars { get; set; }
+
+    /// <summary>Null keeps the saved choice.</summary>
+    public bool? ShowPopFeedScore { get; set; }
 }
 
 /// <summary>The admin page: server address, TMDb key, and who is connected.</summary>
@@ -67,6 +70,7 @@ public class AdminController : ControllerBase
             publicServerUrlProblem = string.IsNullOrEmpty(cfg.PublicServerUrl) ? null : OAuthClient.CheckPublicUrl(cfg.PublicServerUrl),
             oauthReady = OAuthClient.PublicUrl() != null,
             showRatingStars = cfg.ShowRatingStars,
+            showPopFeedScore = cfg.ShowPopFeedScore,
             hasTmdbKey = !string.IsNullOrEmpty(cfg.TmdbApiKey),
             users = _users.GetUsers()
                 .OrderBy(u => u.Username, StringComparer.OrdinalIgnoreCase)
@@ -93,6 +97,7 @@ public class AdminController : ControllerBase
         plugin.Configuration.PublicServerUrl = url;
         if (!string.IsNullOrWhiteSpace(request.TmdbApiKey)) plugin.Configuration.TmdbApiKey = request.TmdbApiKey.Trim();
         if (request.ShowRatingStars.HasValue) plugin.Configuration.ShowRatingStars = request.ShowRatingStars.Value;
+        if (request.ShowPopFeedScore.HasValue) plugin.Configuration.ShowPopFeedScore = request.ShowPopFeedScore.Value;
         plugin.SaveConfiguration();
 
         if (url.Length == 0)

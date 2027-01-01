@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.AtmosphereSync.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
@@ -38,12 +39,19 @@ public class RatingService : IHostedService, IDisposable
     /// <summary>People change their mind while choosing: send only what they settle on.</summary>
     public static readonly TimeSpan DefaultSettle = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// More ratings than this in a minute from outside the page is an import or a script, not a person. Those stay
+    /// in Jellyfin: nobody wants hundreds of public reviews from one click.
+    /// </summary>
+    public const int MaxPerMinute = 10;
+
     private static readonly TimeSpan ReviewCacheTime = TimeSpan.FromMinutes(10);
 
     private enum Outcome { Sent, Failed, NeedsPermission }
 
     private readonly IUserDataManager _userData;
     private readonly IUserManager _users;
+    private readonly ILibraryManager _library;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly AccountStore _store;
     private readonly RatingStore _sent;
@@ -52,13 +60,15 @@ public class RatingService : IHostedService, IDisposable
     private readonly ConcurrentDictionary<(Guid User, string Work), PendingRating> _settling = new();
     private readonly ConcurrentDictionary<(Guid User, string Work), (DateTime At, string Did, ReviewView? Review)> _reviews = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _gates = new();
+    private readonly ConcurrentDictionary<Guid, List<DateTime>> _fromOutside = new();
     private readonly CancellationTokenSource _stopping = new();
 
-    public RatingService(IUserDataManager userData, IUserManager users, IServiceScopeFactory scopeFactory, AccountStore store, RatingStore sent,
+    public RatingService(IUserDataManager userData, IUserManager users, ILibraryManager library, IServiceScopeFactory scopeFactory, AccountStore store, RatingStore sent,
         RatingRetryQueue queue, ILogger<RatingService> logger)
     {
         _userData = userData;
         _users = users;
+        _library = library;
         _scopeFactory = scopeFactory;
         _store = store;
         _sent = sent;
@@ -119,8 +129,32 @@ public class RatingService : IHostedService, IDisposable
 
     // ======================== FROM JELLYFIN ========================
 
-    /// <summary>Sets or clears (null) the user's rating in Jellyfin. The save event takes it from there.</summary>
-    public void SetInJellyfin(Guid userId, BaseItem item, int? rating)
+    /// <summary>
+    /// Notes the ratings that are there when the user switches sharing on, so that a later save of something else
+    /// (played, position) does not send an old one.
+    /// </summary>
+    public void NoteExisting(AtmosphereAccount a)
+    {
+        var user = _users.GetUserById(a.JellyfinUserId);
+        if (user == null) return;
+        var items = _library.GetItemList(new InternalItemsQuery(user) { IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series }, Recursive = true });
+        _sent.See(a, items.Select(i => (i.Id, Whole(_userData.GetUserData(user, i)?.Rating))).ToList());
+    }
+
+    /// <summary>Stars given (or taken away: null) on the page: always a choice, also when Jellyfin had that number already.</summary>
+    public void RateOnPage(Guid userId, BaseItem item, int? rating)
+    {
+        var a = _store.Get(userId);
+        if (a != null && a.SyncRatings)
+        {
+            _sent.See(a, new[] { (item.Id, rating) }); // so the save event below is not taken for a second one
+            if (WorkOf(item) is { } work) Choose(a, work, rating, onPage: true);
+        }
+
+        SetInJellyfin(userId, item, rating);
+    }
+
+    private void SetInJellyfin(Guid userId, BaseItem item, int? rating)
     {
         var user = _users.GetUserById(userId);
         var data = user == null ? null : _userData.GetUserData(user, item);
@@ -133,7 +167,7 @@ public class RatingService : IHostedService, IDisposable
     {
         try
         {
-            OnRated(e.UserId, e.Item, e.UserData?.Rating, e.SaveReason);
+            OnSaved(e.UserId, e.Item, e.UserData?.Rating, e.SaveReason);
         }
         catch (Exception ex)
         {
@@ -142,38 +176,59 @@ public class RatingService : IHostedService, IDisposable
     }
 
     /// <summary>
-    /// Jellyfin reports every change to an item's user data here. A rating counts only from a numeric save:
-    /// UpdateUserRating is the favourite heart and the like button, and a like writes 10 or 1, which nobody chose.
+    /// Jellyfin reports every change to an item's user data here, with the rating it has at that moment. Only a new
+    /// number in a UpdateUserData save is somebody's choice. UpdateUserRating is the heart and the like button: a
+    /// like writes 10, a dislike 1, and taking a like back wipes the stars. Watchlist add-ons use that, imports too.
     /// </summary>
-    public void OnRated(Guid userId, BaseItem? item, double? jellyfinRating, UserDataSaveReason reason)
+    public void OnSaved(Guid userId, BaseItem? item, double? jellyfinRating, UserDataSaveReason reason)
     {
         if (!CanRate(item)) return;
-        var rating = Whole(jellyfinRating);
-        if (reason != UserDataSaveReason.UpdateUserData && !(reason == UserDataSaveReason.UpdateUserRating && rating == null)) return;
-
         var a = _store.Get(userId);
         if (a == null || !a.SyncRatings) return;
 
+        var rating = Whole(jellyfinRating);
+        if (!_sent.See(a, new[] { (item!.Id, rating) }) || reason != UserDataSaveReason.UpdateUserData) return;
+
         var work = WorkOf(item);
-        if (work == null)
-        {
-            if (rating != null) _store.AddActivity(userId, $"Rating of {item!.Name} not shared: no TMDb ID in Jellyfin", false);
-            return;
-        }
-
-        var key = (userId, work.Key);
-        var settling = _settling.TryGetValue(key, out var s);
-        var known = settling ? s!.Rating : _sent.Get(a, work.Key)?.Rating;
-        var waiting = _queue.Has(userId, work.Key);
-        if (rating == known && !(waiting && !settling)) return;
-
-        var now = DateTime.UtcNow;
-        var p = new PendingRating { JellyfinUserId = userId, Work = work, Rating = rating, RatedAt = now, ReviewRkey = TealRepository.NewTid(now) };
-        _settling[key] = p;
-        _ = SendWhenSettledAsync(key, p);
+        if (work != null) Choose(a, work, rating, onPage: false);
+        else if (rating != null) _store.AddActivity(userId, $"Rating of {item.Name} not shared: no TMDb ID in Jellyfin", false);
     }
 
-    private async Task SendWhenSettledAsync((Guid User, string Work) key, PendingRating p)
+    private void Choose(AtmosphereAccount a, RatedWork work, int? rating, bool onPage)
+    {
+        var key = (a.JellyfinUserId, work.Key);
+        // Stars that never left Jellyfin are taken away: nothing to take back, and PopFeed may have others.
+        if (rating == null && _sent.Get(a, work.Key) == null && !_settling.ContainsKey(key) && !_queue.Has(a.JellyfinUserId, work.Key)) return;
+
+        var now = DateTime.UtcNow;
+        if (!onPage)
+        {
+            var times = _fromOutside.GetOrAdd(a.JellyfinUserId, _ => new List<DateTime>());
+            lock (times) times.Add(now);
+        }
+
+        var p = new PendingRating { JellyfinUserId = a.JellyfinUserId, Did = a.Did, Work = work, Rating = rating, RatedAt = now, ReviewRkey = TealRepository.NewTid(now) };
+        _settling[key] = p;
+        _ = SendWhenSettledAsync(key, p, onPage);
+    }
+
+    /// <summary>Whether ratings are pouring in from outside the page. Says so once per flood.</summary>
+    private bool IsFlood(Guid userId)
+    {
+        if (!_fromOutside.TryGetValue(userId, out var times)) return false;
+        lock (times)
+        {
+            times.RemoveAll(t => DateTime.UtcNow - t > TimeSpan.FromMinutes(1));
+            if (times.Count <= MaxPerMinute) return false;
+        }
+
+        const string Said = "Many ratings came in at once. They stay in Jellyfin";
+        if (_store.Get(userId)?.RecentActivity.Any(x => x.Text == Said && DateTime.UtcNow - x.At < TimeSpan.FromMinutes(10)) != true)
+            _store.AddActivity(userId, Said, true);
+        return true;
+    }
+
+    private async Task SendWhenSettledAsync((Guid User, string Work) key, PendingRating p, bool onPage)
     {
         try
         {
@@ -185,9 +240,10 @@ public class RatingService : IHostedService, IDisposable
             try
             {
                 if (!_settling.TryGetValue(key, out latest) || latest.Id != p.Id) return;
+                if (!onPage && IsFlood(key.User)) return;
                 _queue.RemoveKey(key.User, key.Work); // an older rating of this title that still waited
                 var a = _store.Get(key.User);
-                if (a != null && a.SyncRatings && (a.NeedsReconnect || await SendAsync(a, p) != Outcome.Sent)) Requeue(p);
+                if (a != null && a.Did == p.Did && a.SyncRatings && (a.NeedsReconnect || await SendAsync(a, p) != Outcome.Sent)) Requeue(p);
             }
             finally
             {
@@ -221,7 +277,7 @@ public class RatingService : IHostedService, IDisposable
         {
             if (stuck.Contains(p.JellyfinUserId)) continue;
             var a = _store.Get(p.JellyfinUserId);
-            if (a == null || !a.SyncRatings)
+            if (a == null || a.Did != p.Did || !a.SyncRatings)
             {
                 _queue.Remove(p.Id);
                 continue;
@@ -436,6 +492,7 @@ public class RatingService : IHostedService, IDisposable
             }
 
             Remember(a, work, rating);
+            _sent.See(a, new[] { (item.Id, rating) }); // the review carried the stars, so the save below is not news
             _reviews[(a.JellyfinUserId, work.Key)] = (DateTime.UtcNow, a.Did, new ReviewView(text, spoilers, rating ?? 0));
             _store.AddActivity(a.JellyfinUserId, $"Reviewed {work.Title}", true);
             SetInJellyfin(a.JellyfinUserId, item, rating);
@@ -495,7 +552,7 @@ public class RatingService : IHostedService, IDisposable
         }
     }
 
-    /// <summary>The review carried these stars already, so the save event that follows is not a new rating.</summary>
+    /// <summary>The review carried these stars already: nothing older may still be sent.</summary>
     private void Remember(AtmosphereAccount a, RatedWork work, int? rating)
     {
         _settling.TryRemove((a.JellyfinUserId, work.Key), out _);
