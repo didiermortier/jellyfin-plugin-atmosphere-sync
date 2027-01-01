@@ -31,6 +31,7 @@ public class SyncSettingsRequest
     public bool? ShareNowPlaying { get; set; }
     public bool? SyncBooks { get; set; }
     public bool? SyncWatchlist { get; set; }
+    public bool? SyncRatings { get; set; }
 }
 
 /// <summary>
@@ -49,10 +50,12 @@ public class ConnectController : ControllerBase
     private readonly PlayRetryQueue _plays;
     private readonly IUserManager _users;
     private readonly WatchlistService _watchlist;
+    private readonly RatingService _ratings;
 
-    public ConnectController(AccountStore store, OAuthClient oauth, PdsClient pds, IPopFeedService popFeed, WatchRetryQueue queue, PlayRetryQueue plays, IUserManager users, WatchlistService watchlist)
+    public ConnectController(AccountStore store, OAuthClient oauth, PdsClient pds, IPopFeedService popFeed, WatchRetryQueue queue, PlayRetryQueue plays, IUserManager users, WatchlistService watchlist, RatingService ratings)
     {
         _watchlist = watchlist;
+        _ratings = ratings;
         _store = store;
         _oauth = oauth;
         _pds = pds;
@@ -109,6 +112,7 @@ public class ConnectController : ControllerBase
         {
             var account = await _pds.LoginWithAppPasswordAsync(userId, request.Handle, request.Password, ct);
             await _popFeed.EnsureListsAsync(account, force: true);
+            _ratings.RetrySoon(userId);
             _store.AddActivity(userId, $"Connected as @{account.Handle}", true);
             return Ok(Describe(userId));
         }
@@ -125,6 +129,8 @@ public class ConnectController : ControllerBase
         var userId = WebHelpers.UserId(User);
         if (userId == Guid.Empty) return Unauthorized();
         var wasOn = _store.Get(userId)?.SyncWatchlist ?? false;
+        // Before the switch goes on: what is rated now was not meant to be shared.
+        if (request.SyncRatings == true && _store.Get(userId) is { SyncRatings: false } before) _ratings.NoteExisting(before);
         var updated = _store.Update(userId, a =>
         {
             if (request.SyncMovies.HasValue) a.SyncMovies = request.SyncMovies.Value;
@@ -133,6 +139,7 @@ public class ConnectController : ControllerBase
             if (request.ShareNowPlaying.HasValue) a.ShareNowPlaying = request.ShareNowPlaying.Value;
             if (request.SyncBooks.HasValue) a.SyncBooks = request.SyncBooks.Value;
             if (request.SyncWatchlist.HasValue) a.SyncWatchlist = request.SyncWatchlist.Value;
+            if (request.SyncRatings.HasValue) a.SyncRatings = request.SyncRatings.Value;
         });
         // Switched on: fill the watchlist now instead of waiting for the nightly task.
         if (updated != null && updated.SyncWatchlist && !wasOn) _watchlist.RunSoon(userId);
@@ -178,7 +185,7 @@ public class ConnectController : ControllerBase
         {
             userName = user?.Username ?? string.Empty,
             oauthAvailable = OAuthClient.PublicUrl() != null,
-            account = a == null ? null : DescribeAccount(a, _queue.CountFor(userId) + _plays.CountFor(userId)),
+            account = a == null ? null : DescribeAccount(a, _queue.CountFor(userId) + _plays.CountFor(userId) + _ratings.CountWaiting(userId)),
         };
     }
 
@@ -197,6 +204,8 @@ public class ConnectController : ControllerBase
         shareNowPlaying = a.ShareNowPlaying,
         syncBooks = a.SyncBooks,
         syncWatchlist = a.SyncWatchlist,
+        syncRatings = a.SyncRatings,
+        canWriteReviews = a.CanWriteReviews,
         hasMovieLists = a.HasMovieLists,
         hasTvLists = a.HasTvLists,
         queued,

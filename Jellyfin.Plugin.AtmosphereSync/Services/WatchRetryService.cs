@@ -11,7 +11,7 @@ namespace Jellyfin.Plugin.AtmosphereSync.Services;
 
 /// <summary>
 /// The background loop that lets users forget about the plugin. Every few minutes it retries watches
-/// plays and book progress that failed to post; every few hours it renews idle sessions so they never expire. On the first
+/// plays, book progress and ratings that failed to post; every few hours it renews idle sessions so they never expire. On the first
 /// pass it also moves a 1.x account to its new owner.
 /// </summary>
 public class WatchRetryService : IHostedService, IDisposable
@@ -27,6 +27,7 @@ public class WatchRetryService : IHostedService, IDisposable
     private readonly PdsClient _pds;
     private readonly MusicService _music;
     private readonly BookService _books;
+    private readonly RatingService _ratings;
     private readonly ILibraryManager _library;
     private readonly ILogger<WatchRetryService> _logger;
     private CancellationTokenSource? _cts;
@@ -41,6 +42,7 @@ public class WatchRetryService : IHostedService, IDisposable
         PdsClient pds,
         MusicService music,
         BookService books,
+        RatingService ratings,
         ILibraryManager library,
         ILogger<WatchRetryService> logger)
     {
@@ -51,6 +53,7 @@ public class WatchRetryService : IHostedService, IDisposable
         _pds = pds;
         _music = music;
         _books = books;
+        _ratings = ratings;
         _library = library;
         _logger = logger;
     }
@@ -110,6 +113,15 @@ public class WatchRetryService : IHostedService, IDisposable
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _logger.LogError(ex, "Error while retrying book progress");
+                }
+
+                try
+                {
+                    await _ratings.RetryQueuedAsync();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Error while retrying queued ratings");
                 }
 
                 if (DateTime.UtcNow - _lastKeepAlive > KeepAliveInterval)

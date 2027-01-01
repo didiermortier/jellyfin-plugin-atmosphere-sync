@@ -1,6 +1,8 @@
 using Jellyfin.Plugin.AtmosphereSync.Atproto;
+using Jellyfin.Plugin.AtmosphereSync.Web;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -13,6 +15,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHttpClient(HttpNames.Atproto, c =>
             c.DefaultRequestHeaders.UserAgent.ParseAdd("AtmosphereSync-Jellyfin/" + typeof(Plugin).Assembly.GetName().Version));
         serviceCollection.AddHttpClient(HttpNames.BookHive, c =>
+        {
+            c.Timeout = System.TimeSpan.FromSeconds(20);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("AtmosphereSync-Jellyfin/" + typeof(Plugin).Assembly.GetName().Version);
+        });
+        serviceCollection.AddHttpClient(HttpNames.PopFeed, c =>
         {
             c.Timeout = System.TimeSpan.FromSeconds(20);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("AtmosphereSync-Jellyfin/" + typeof(Plugin).Assembly.GetName().Version);
@@ -35,6 +42,12 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<BookHiveCatalog>();
         serviceCollection.AddSingleton<BookHiveRepository>();
         serviceCollection.AddSingleton<BookService>();
+        serviceCollection.AddSingleton<PopFeedScores>();
+        serviceCollection.AddSingleton<RatingStore>();
+        serviceCollection.AddSingleton<RatingRetryQueue>(sp =>
+            new RatingRetryQueue(sp.GetRequiredService<ILogger<RatingRetryQueue>>()));
+        serviceCollection.AddSingleton<RatingService>();
+        serviceCollection.AddTransient<IStartupFilter, RatingScriptInjector>();
         serviceCollection.AddSingleton<WatchlistStore>();
         serviceCollection.AddSingleton<WatchlistService>();
 
@@ -44,5 +57,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<PlaybackMonitorService>();
         serviceCollection.AddHostedService<WatchRetryService>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<WatchlistService>());
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<RatingService>());
     }
 }

@@ -102,6 +102,9 @@ function load(page) {
             urlStatus.style.color = '#ff9f0a';
         }
 
+        page.querySelector('#asShowStars').checked = status.showRatingStars;
+        page.querySelector('#asShowScore').checked = status.showPopFeedScore;
+
         const tmdb = page.querySelector('#asTmdbKey');
         tmdb.value = '';
         tmdb.setAttribute('placeholder', status.hasTmdbKey ? 'Saved (type a new key to change it)' : '');
@@ -126,6 +129,8 @@ export default function (view) {
         Dashboard.showLoadingMsg();
         call('POST', 'Admin/Settings', {
             publicServerUrl: view.querySelector('#asPublicUrl').value,
+            showRatingStars: view.querySelector('#asShowStars').checked,
+            showPopFeedScore: view.querySelector('#asShowScore').checked,
             tmdbApiKey: view.querySelector('#asTmdbKey').value
         }).then(function (r) {
             message(view, r.message, r.reachable || !view.querySelector('#asPublicUrl').value ? 'ok' : 'warn');

@@ -15,6 +15,8 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 - **Movies** - finish a movie (90%+) and it goes to your PopFeed diary and Watched Movies list. Watch it again another day and it is logged again as a rewatch
 - **TV shows** - every episode you finish goes to your PopFeed diary and is ticked off on the show, like the PopFeed app does it; watch it again and it is logged as a rewatch. Starting a show adds it to Currently Watching; finishing the last episode of a season moves it to Watched Shows (season-aware via TMDb, won't move on an unaired episode). Moves keep the episodes already ticked off
 - **Watchlists** - Movie and Show Watchlist entries are removed once you start watching. Switch on *Watchlist* on your Connect page and every movie and show in Jellyfin you have not seen goes on your PopFeed watchlist, and comes off once you watch it or it leaves Jellyfin. What you add in PopFeed yourself is never touched, and what you take off stays off
+- **Ratings and reviews** - give stars (halves too) on a movie or show page in Jellyfin, and write a review there if you like. Switch on *Ratings and reviews* on your Connect page and they go to PopFeed, where anyone can see them. Off by default; without it the stars stay in Jellyfin
+- **PopFeed score** - what everybody on PopFeed thinks of a title, next to the other scores on its page, with the number of ratings. Nothing is shown when nobody rated it yet
 - **Never double-posts** - checks existing records by TMDb ID first
 - **Keeps trying** - a movie watch that cannot be posted (server down) is queued and retried with the real watch time
 - **Stays connected** - sessions are renewed in the background, so you do not have to sign in again
@@ -35,6 +37,20 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 **Episodes you watched before 2.3:** run Dashboard > Scheduled Tasks > Atmosphere Sync > *Fill in watched TV episodes on PopFeed* once. For the shows already in your PopFeed TV lists, it ticks off every episode Jellyfin marks as played. It only adds: no diary entries (the real dates are not known), no new shows, nothing removed. It is safe to run again.
 
 **Watchlist (2.4, off until you switch it on):** one `social.popfeed.feed.listItem` in Movie Watchlist or Show Watchlist per unseen movie or show in your Jellyfin library, shaped like the PopFeed app's own (TMDb poster URL, director or network, release date; `addedAt` is when it entered Jellyfin, so new arrivals come first). Unseen means not in Watched Movies, Watched Shows or Currently Watching, and not marked played in Jellyfin (a show with any played episode counts as seen). It runs when you switch it on, 15 minutes after movies or shows are added to or removed from Jellyfin, and every night (Dashboard > Scheduled Tasks > Atmosphere Sync > *Sync PopFeed watchlists with the library*). A big library is filled 400 items a night, to stay far below your server's write limit. The plugin keeps a list of what it added (`watchlist.json`) and only ever removes those.
+
+**Ratings and reviews (off until you switch it on):** the stars are Jellyfin's own user rating (0-10), so a rating set by another app counts too. Like the PopFeed app does it, they go on `rating` of your newest `social.popfeed.feed.log` for that title. Without a diary entry they become a `social.popfeed.feed.review` without text. A review you write is one `social.popfeed.feed.review`, linked with the diary entry both ways. A title never gets a second review from Jellyfin: an existing one, from the PopFeed app too, is changed. Clearing the stars never deletes your words. The favourite heart and thumbs up are not ratings and are not sent. Ratings from before you switched it on stay in Jellyfin, until you press **Put on PopFeed** next to them. More than 10 ratings in a minute from outside the page are an import or a script, and stay in Jellyfin too. If you connected before this version, click **Connect** once more to allow reviews; everything else keeps working without it.
+
+The stars are added to the web page as Jellyfin serves it; none of its files are changed. They show in browsers and in apps that load that page from your server, such as the official Android and iOS apps. Apps with their own screens (Swiftfin, Android TV, Samsung TV) do not show them. An admin can switch them off on the plugin page.
+
+**The PopFeed score**, next to the PopFeed logo, is the average of all ratings on PopFeed, in Jellyfin's 0-10 scale. Your server asks PopFeed for it with only the TMDb number of the title, nothing about you, and keeps the answer for 6 hours. When PopFeed does not answer, there is just no score. An admin can switch it off.
+
+### Together with other rating plugins
+
+Use one plugin for giving stars. Nothing breaks with two, but you see two sets of controls.
+
+- **User Rating:** works. Both use the same Jellyfin rating, so a rating given in one counts in the other (after a reload). Its IMDb import stays in Jellyfin.
+- **Jellyfin Enhanced:** works. Its own user reviews are separate and do not go to PopFeed, also not with *Mirror review ratings to Jellyfin* on.
+- **Watchlists that use likes, such as KefinTweaks:** better not together with stars. Jellyfin keeps a like and a rating in the same place, so adding a title to such a watchlist sets its stars to 5, and taking it off changes them again. Seven points (3.5 stars) or more also counts as a like. What is on PopFeed stays right, but the stars you see in Jellyfin do not. Switch off either that watchlist or *Stars on movie and show pages*.
 
 **Movies and TV:** for each movie or show, one `social.popfeed.feed.listItem` record on your own account:
 
@@ -130,7 +146,7 @@ dotnet build Jellyfin.Plugin.AtmosphereSync/Jellyfin.Plugin.AtmosphereSync.cspro
 
 ## PopFeed Lexicon
 
-Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and each movie or episode viewing to `social.popfeed.feed.log`. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
+Movies and TV shows go to the `social.popfeed.feed.listItem` collection, each movie or episode viewing to `social.popfeed.feed.log`, and reviews to `social.popfeed.feed.review`. For more details, see the [PopFeed Community repo](https://github.com/Popfeed-Social/Popfeed-Community/tree/main/lexicons).
 
 ## Roadmap
 
@@ -148,6 +164,8 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 - [x] TV episodes as their own diary entries
 - [x] Music to teal.fm, with now playing (2.1)
 - [x] Audiobooks to BookHive (2.2)
+- [x] Stars and reviews for movies and shows, to PopFeed
+- [ ] Stars and reviews for audiobooks, to BookHive
 - [ ] E-books read in Jellyfin
 - [x] Retry queue for TV episodes
 - [ ] Customizable log text
@@ -156,6 +174,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 
 | Version | Changes |
 |---------|---------|
+| 2.5.0 | Stars (halves too) and reviews on movie and show pages in Jellyfin. Switch on *Ratings and reviews* on your Connect page and they go to PopFeed; off by default, because anyone can see them there. The pages also show the PopFeed score, next to the other scores. An admin can switch both off. If you signed in with OAuth, click **Connect** once more before sharing ratings; everything else keeps working without it. |
 | 2.4.2 | Settings page: the Save button is now at the bottom and saves the whole page, so the public address is not left unsaved by mistake. |
 | 2.4.1 | New logo (a planet with one ring), also on the settings page and the Connect page. The GitHub repository is now `jellyfin-plugin-atmosphere-sync`; the old address forwards. |
 | 2.4.0 | Watchlist from your library: switch on *Watchlist* on your Connect page and the movies and shows in Jellyfin you have not seen go on your PopFeed watchlists, and come off once watched or deleted. Your own watchlist entries are never touched. Off by default. The first 2.x release: 2.0 to 2.3 below were not published on their own, so 2.4.0 brings all of them. Anyone who connected with a 2.x test build should click **Connect** once more, so the diary entries of 2.3 are allowed on every server. |
@@ -179,4 +198,4 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, and eac
 
 ## License
 
-GPL-3.0 -- Because Jellyfin plugins link against GPLv3 code.
+GPL-3.0 -- Because Jellyfin plugins link against GPLv3 code. The PopFeed logo belongs to PopFeed and is only used to point to it.

@@ -59,6 +59,17 @@ public class AtmosphereAccount
     /// <summary>Keep the PopFeed watchlists equal to what is unseen in the Jellyfin library. Off by default (2.4).</summary>
     public bool SyncWatchlist { get; set; }
 
+    /// <summary>Stars given in Jellyfin to PopFeed, and written reviews. Off by default: an opinion is public (2.5).</summary>
+    public bool SyncRatings { get; set; }
+
+    /// <summary>
+    /// Whether this sign-in may write reviews. Sign-ins from before 2.5 were not asked for it; an app
+    /// password has no scopes and may write everything.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CanWriteReviews => AuthMethod == AuthMethods.AppPassword ||
+        System.Array.IndexOf(Scope.Split(' '), "repo:social.popfeed.feed.review") >= 0;
+
     // --- PopFeed lists, found on the PDS ---
     public string WatchedMoviesListUri { get; set; } = string.Empty;
     public string CurrentlyWatchingTvShowsListUri { get; set; } = string.Empty;

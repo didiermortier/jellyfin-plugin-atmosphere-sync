@@ -47,6 +47,7 @@ public class OAuthClient
         "atproto",
         "repo:social.popfeed.feed.listItem",   // movies and TV (PopFeed lists, watchlists)
         "repo:social.popfeed.feed.log",        // PopFeed diary entries (2.3)
+        "repo:social.popfeed.feed.review",     // ratings and reviews (2.5)
         "repo:social.popfeed.book.progress",   // audiobook progress (2.2)
         "repo:fm.teal.feed.play",              // music plays (2.1)
         "repo:fm.teal.actor.status",           // now playing (2.1)

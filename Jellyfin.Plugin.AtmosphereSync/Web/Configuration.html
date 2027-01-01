@@ -29,6 +29,20 @@
                     <input is="emby-input" id="asTmdbKey" type="password" label="TMDb API key" autocomplete="off" />
                     <div class="fieldDescription">Adds posters, the director and season data. Free at <a class="button-link" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a>. Leave empty to keep the saved key.</div>
                 </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label>
+                        <input is="emby-checkbox" id="asShowStars" type="checkbox" />
+                        <span>Stars on movie and show pages</span>
+                    </label>
+                    <div class="fieldDescription checkboxFieldDescription">Everybody can give stars in Jellyfin. They only leave this server for people who switch on Ratings and reviews on their Connect page. Switch this off if another plugin already shows stars: use one at a time. Reload Jellyfin in the browser to see the change.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label>
+                        <input is="emby-checkbox" id="asShowScore" type="checkbox" />
+                        <span>PopFeed score on movie and show pages</span>
+                    </label>
+                    <div class="fieldDescription checkboxFieldDescription">What everybody on PopFeed thinks, next to the other scores. This server asks PopFeed with only the TMDb number of the title, nothing about who is looking.</div>
+                </div>
             </div>
 
             <div class="verticalSection">

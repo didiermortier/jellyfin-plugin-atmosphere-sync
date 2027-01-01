@@ -21,13 +21,15 @@ public class OAuthController : ControllerBase
     private readonly OAuthClient _oauth;
     private readonly IPopFeedService _popFeed;
     private readonly AccountStore _store;
+    private readonly RatingService _ratings;
     private readonly ILogger<OAuthController> _logger;
 
-    public OAuthController(OAuthClient oauth, IPopFeedService popFeed, AccountStore store, ILogger<OAuthController> logger)
+    public OAuthController(OAuthClient oauth, IPopFeedService popFeed, AccountStore store, RatingService ratings, ILogger<OAuthController> logger)
     {
         _oauth = oauth;
         _popFeed = popFeed;
         _store = store;
+        _ratings = ratings;
         _logger = logger;
     }
 
@@ -65,6 +67,7 @@ public class OAuthController : ControllerBase
             {
                 var account = await _oauth.CompleteAsync(state, code, iss, ct);
                 await _popFeed.EnsureListsAsync(account, force: true);
+                _ratings.RetrySoon(account.JellyfinUserId); // may have waited for the permission this sign-in gave
                 _store.AddActivity(account.JellyfinUserId, $"Connected as @{account.Handle}", true);
                 return Redirect(ConnectPage("connected=1"));
             }
