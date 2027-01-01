@@ -16,7 +16,7 @@ namespace Jellyfin.Plugin.AtmosphereSync.Services;
 /// Reads and writes PopFeed records (social.popfeed.feed.list / listItem / log) in one user's repo.
 /// All network calls go through PdsClient, which owns auth, DPoP and the refresh-and-retry loop.
 /// </summary>
-public class PopFeedRepository
+public partial class PopFeedRepository
 {
     private const string ListCollection = "social.popfeed.feed.list";
     private const string ListItemCollection = "social.popfeed.feed.listItem";

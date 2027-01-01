@@ -142,7 +142,14 @@
         <div>Watchlist<small>Movies and shows in Jellyfin you have not seen go on your PopFeed watchlist, and come off once watched. What you add in PopFeed yourself stays.</small></div>
         <label class="switch"><input id="syncWatchlist" type="checkbox"><span></span></label>
       </div>
-      <p class="hint">New types turn on with an update. You will not need to connect again.</p>
+      <div class="row" id="ratingsRow">
+        <div>Ratings and reviews<small>Stars you give in Jellyfin from now on go to PopFeed, and you can write a review there too. Anyone can see them.</small></div>
+        <label class="switch"><input id="syncRatings" type="checkbox"><span></span></label>
+      </div>
+      <div id="ratingsConnect" class="hide">
+        <p class="hint">Reviews need one more permission than you gave before. Connect again to allow it. Everything else keeps working as it is.</p>
+        <button id="ratingsConnectBtn" class="secondary" type="button">Connect again</button>
+      </div>
     </div>
 
     <div class="card">
@@ -260,6 +267,8 @@
     $('nowPlayingRow').style.opacity = a.syncMusic ? '' : '0.5';
     $('syncBooks').checked = a.syncBooks;
     $('syncWatchlist').checked = a.syncWatchlist;
+    $('syncRatings').checked = a.syncRatings;
+    show('ratingsConnect', a.syncRatings && !a.canWriteReviews && !a.needsReconnect);
 
     var missing = !a.hasMovieLists || !a.hasTvLists;
     $('listsHint').textContent = missing ? 'Your PopFeed lists were not found yet. Open popfeed.social once so it creates them. Syncing starts by itself after that.' : '';
@@ -277,7 +286,7 @@
       li.appendChild(icon); li.appendChild(text); li.appendChild(time); ul.appendChild(li);
     });
     if (!ul.children.length) { var li = document.createElement('li'); li.textContent = 'Nothing yet. Finish a movie, start a show or play a song in Jellyfin.'; li.style.color = 'var(--muted)'; ul.appendChild(li); }
-    $('queued').textContent = a.queued ? a.queued + ' watch(es) waiting to be posted. They retry by themselves.' : '';
+    $('queued').textContent = a.queued ? a.queued + ' waiting to be posted. They retry by themselves.' : '';
     show('queued', a.queued > 0);
   }
 
@@ -327,7 +336,8 @@
       syncMusic: $('syncMusic').checked,
       shareNowPlaying: $('shareNowPlaying').checked,
       syncBooks: $('syncBooks').checked,
-      syncWatchlist: $('syncWatchlist').checked
+      syncWatchlist: $('syncWatchlist').checked,
+      syncRatings: $('syncRatings').checked
     })
       .then(render).catch(function (e) { message(e.message, 'bad'); });
   }
@@ -337,6 +347,13 @@
   $('shareNowPlaying').addEventListener('change', saveSync);
   $('syncBooks').addEventListener('change', saveSync);
   $('syncWatchlist').addEventListener('change', saveSync);
+  $('syncRatings').addEventListener('change', saveSync);
+
+  $('ratingsConnectBtn').addEventListener('click', function () {
+    show('connect', true);
+    $('connect').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('handle').focus({ preventScroll: true });
+  });
 
   $('recheckBtn').addEventListener('click', function () {
     var b = this; b.disabled = true;
@@ -354,10 +371,13 @@
   var q = new URLSearchParams(location.search);
   if (q.get('connected')) message('Connected. Everything you watch now syncs by itself. You can close this page.', 'ok');
   if (q.get('error')) message(q.get('error'), 'bad');
+  // Opened from the stars on a movie or show page: go back there, and point at the switch.
+  var item = /^[0-9a-f-]{32,36}$/i.test(q.get('item') || '') ? q.get('item') : null;
+  if (item) { $('backLink').href = base + '/web/#/details?id=' + item; $('backLink').textContent = 'Back to the movie or show'; }
   if (q.toString()) history.replaceState(null, '', location.pathname);
 
   token = sessionStorage.getItem('atmosphereSyncToken') || tokenFromJellyfinWeb();
-  if (token) load(); else show('jfLogin', true);
+  if (token) load().then(function () { if (item) $('ratingsRow').scrollIntoView({ block: 'center' }); }); else show('jfLogin', true);
 })();
 </script>
 </body>

@@ -22,6 +22,9 @@ public class ServerSettingsRequest
 
     /// <summary>Null or empty keeps the saved key.</summary>
     public string? TmdbApiKey { get; set; }
+
+    /// <summary>Null keeps the saved choice.</summary>
+    public bool? ShowRatingStars { get; set; }
 }
 
 /// <summary>The admin page: server address, TMDb key, and who is connected.</summary>
@@ -34,16 +37,18 @@ public class AdminController : ControllerBase
     private readonly OAuthClient _oauth;
     private readonly WatchRetryQueue _queue;
     private readonly PlayRetryQueue _plays;
+    private readonly RatingService _ratings;
     private readonly IUserManager _users;
     private readonly IHttpClientFactory _http;
     private readonly ILogger<AdminController> _logger;
 
-    public AdminController(AccountStore store, OAuthClient oauth, WatchRetryQueue queue, PlayRetryQueue plays, IUserManager users, IHttpClientFactory http, ILogger<AdminController> logger)
+    public AdminController(AccountStore store, OAuthClient oauth, WatchRetryQueue queue, PlayRetryQueue plays, RatingService ratings, IUserManager users, IHttpClientFactory http, ILogger<AdminController> logger)
     {
         _store = store;
         _oauth = oauth;
         _queue = queue;
         _plays = plays;
+        _ratings = ratings;
         _users = users;
         _http = http;
         _logger = logger;
@@ -61,6 +66,7 @@ public class AdminController : ControllerBase
             publicServerUrl = cfg.PublicServerUrl,
             publicServerUrlProblem = string.IsNullOrEmpty(cfg.PublicServerUrl) ? null : OAuthClient.CheckPublicUrl(cfg.PublicServerUrl),
             oauthReady = OAuthClient.PublicUrl() != null,
+            showRatingStars = cfg.ShowRatingStars,
             hasTmdbKey = !string.IsNullOrEmpty(cfg.TmdbApiKey),
             users = _users.GetUsers()
                 .OrderBy(u => u.Username, StringComparer.OrdinalIgnoreCase)
@@ -69,7 +75,7 @@ public class AdminController : ControllerBase
                     id = u.Id,
                     name = u.Username,
                     isAdmin = u.HasPermission(PermissionKind.IsAdministrator),
-                    account = accounts.TryGetValue(u.Id, out var a) ? ConnectController.DescribeAccount(a, _queue.CountFor(u.Id) + _plays.CountFor(u.Id)) : null,
+                    account = accounts.TryGetValue(u.Id, out var a) ? ConnectController.DescribeAccount(a, _queue.CountFor(u.Id) + _plays.CountFor(u.Id) + _ratings.CountWaiting(u.Id)) : null,
                 }),
         });
     }
@@ -86,6 +92,7 @@ public class AdminController : ControllerBase
         var plugin = Plugin.Instance!;
         plugin.Configuration.PublicServerUrl = url;
         if (!string.IsNullOrWhiteSpace(request.TmdbApiKey)) plugin.Configuration.TmdbApiKey = request.TmdbApiKey.Trim();
+        if (request.ShowRatingStars.HasValue) plugin.Configuration.ShowRatingStars = request.ShowRatingStars.Value;
         plugin.SaveConfiguration();
 
         if (url.Length == 0)

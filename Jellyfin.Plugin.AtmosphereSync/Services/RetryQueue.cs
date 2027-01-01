@@ -106,6 +106,38 @@ public class RetryQueue<T> where T : class, IQueuedItem
         }
     }
 
+    /// <summary>Drops what waits for this user under this key. Returns true if there was something.</summary>
+    public bool RemoveKey(Guid jellyfinUserId, string dedupKey)
+    {
+        lock (_lock)
+        {
+            var items = Load();
+            if (items.RemoveAll(i => i.JellyfinUserId == jellyfinUserId && string.Equals(i.DedupKey, dedupKey, StringComparison.OrdinalIgnoreCase)) == 0) return false;
+            Save(items);
+            return true;
+        }
+    }
+
+    /// <summary>Lets everything of this user be tried at the next round.</summary>
+    public void MakeDue(Guid jellyfinUserId)
+    {
+        lock (_lock)
+        {
+            var items = Load();
+            var mine = items.Where(i => i.JellyfinUserId == jellyfinUserId).ToList();
+            if (mine.Count == 0) return;
+            foreach (var i in mine) i.NextAttemptAt = _clock();
+            Save(items);
+        }
+    }
+
+    /// <summary>Whether something waits for this user under this key.</summary>
+    public bool Has(Guid jellyfinUserId, string dedupKey)
+    {
+        lock (_lock)
+            return Load().Any(i => i.JellyfinUserId == jellyfinUserId && string.Equals(i.DedupKey, dedupKey, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Entries whose retry time has come, oldest first. Drops entries older than MaxAge.</summary>
     public List<T> GetDue()
     {
