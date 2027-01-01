@@ -42,7 +42,7 @@ Formerly **Jellyfin2PopFeed**. Version 2.0 is an in-place update of the same plu
 
 The stars are added to the web page as Jellyfin serves it; none of its files are changed. They show in browsers and in apps that load that page from your server, such as the official Android and iOS apps. Apps with their own screens (Swiftfin, Android TV, Samsung TV) do not show them. An admin can switch them off on the plugin page.
 
-**The PopFeed score** is the average of all ratings on PopFeed, in Jellyfin's 0-10 scale. Your server asks PopFeed for it with only the TMDb number of the title, nothing about you, and keeps the answer for 6 hours. When PopFeed does not answer, there is just no score. An admin can switch it off.
+**The PopFeed score**, next to the PopFeed logo, is the average of all ratings on PopFeed, in Jellyfin's 0-10 scale. Your server asks PopFeed for it with only the TMDb number of the title, nothing about you, and keeps the answer for 6 hours. When PopFeed does not answer, there is just no score. An admin can switch it off.
 
 ### Together with other rating plugins
 
@@ -174,6 +174,7 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, each mo
 
 | Version | Changes |
 |---------|---------|
+| 2.5.0 | Stars (halves too) and reviews on movie and show pages in Jellyfin. Switch on *Ratings and reviews* on your Connect page and they go to PopFeed; off by default, because anyone can see them there. The pages also show the PopFeed score, next to the other scores. An admin can switch both off. If you signed in with OAuth, click **Connect** once more before sharing ratings; everything else keeps working without it. |
 | 2.4.2 | Settings page: the Save button is now at the bottom and saves the whole page, so the public address is not left unsaved by mistake. |
 | 2.4.1 | New logo (a planet with one ring), also on the settings page and the Connect page. The GitHub repository is now `jellyfin-plugin-atmosphere-sync`; the old address forwards. |
 | 2.4.0 | Watchlist from your library: switch on *Watchlist* on your Connect page and the movies and shows in Jellyfin you have not seen go on your PopFeed watchlists, and come off once watched or deleted. Your own watchlist entries are never touched. Off by default. The first 2.x release: 2.0 to 2.3 below were not published on their own, so 2.4.0 brings all of them. Anyone who connected with a 2.x test build should click **Connect** once more, so the diary entries of 2.3 are allowed on every server. |
@@ -197,4 +198,4 @@ Movies and TV shows go to the `social.popfeed.feed.listItem` collection, each mo
 
 ## License
 
-GPL-3.0 -- Because Jellyfin plugins link against GPLv3 code.
+GPL-3.0 -- Because Jellyfin plugins link against GPLv3 code. The PopFeed logo belongs to PopFeed and is only used to point to it.

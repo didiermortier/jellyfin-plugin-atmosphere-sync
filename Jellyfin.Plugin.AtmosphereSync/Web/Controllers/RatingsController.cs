@@ -62,6 +62,17 @@ public class RatingsController : ControllerBase
         return Content(reader.ReadToEnd(), "text/javascript; charset=utf-8");
     }
 
+    /// <summary>PopFeed's own app icon, for the score.</summary>
+    [HttpGet("popfeed.png")]
+    [AllowAnonymous]
+    public ActionResult PopFeedLogo()
+    {
+        var stream = typeof(Plugin).Assembly.GetManifestResourceStream(typeof(Plugin).Namespace + ".Web.popfeed.png");
+        if (stream == null) return NotFound();
+        Response.Headers.CacheControl = "public, max-age=604800";
+        return File(stream, "image/png");
+    }
+
     [HttpGet("Ratings/{itemId}")]
     public ActionResult<object> Get([FromRoute] Guid itemId)
     {

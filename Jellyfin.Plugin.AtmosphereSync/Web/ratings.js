@@ -20,7 +20,7 @@
         '.asr-btn{background:none;border:0;padding:0 .1em;min-height:44px;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}',
         '.asr-btn:focus-visible,.layout-tv .asr-btn:focus{outline:2px solid var(--jf-palette-primary-main,#00a4dc);outline-offset:2px;border-radius:4px}',
         '.asr-all{display:flex;align-items:center}',
-        '.asr-all svg{width:1.35em;height:1.35em;margin-inline-end:.25em;flex:none}',
+        '.asr-all img{width:1.3em;height:1.3em;border-radius:.3em;margin-inline-end:.3em;flex:none}',
         '.asr-all small{opacity:.75;margin-inline-start:.35em;font-size:.82em}',
         '.asr-note{opacity:.75;font-size:.92em}',
         '.asr [hidden],.asr-dlg [hidden]{display:none!important}',
@@ -356,9 +356,6 @@
     // ---- What everybody thinks ----------------------------------------------------------------------------------
     // One more score in Jellyfin's own line of scores, in its 0-10 scale.
 
-    var PLANET = '<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-22 12 12)"><ellipse cx="12" cy="12" rx="11" ry="3.6" fill="none" stroke="#9ed3ff" stroke-width="1.6"/>' +
-        '<circle cx="12" cy="12" r="6" fill="#f5825f"/><path d="M1 12a11 3.6 0 0 0 22 0" fill="none" stroke="#9ed3ff" stroke-width="1.6"/></g></svg>';
-
     function showScore(view, itemId) {
         if (view.asrWatch) { view.asrWatch.disconnect(); view.asrWatch = null; }
         Array.prototype.forEach.call(view.querySelectorAll('.asr-all'), function (x) { x.remove(); });
@@ -371,7 +368,10 @@
             chip.title = text;
             chip.setAttribute('role', 'img');
             chip.setAttribute('aria-label', text);
-            chip.innerHTML = PLANET;
+            var logo = el('img');
+            logo.src = window.ApiClient.getUrl('AtmosphereSync/popfeed.png');
+            logo.alt = '';
+            chip.appendChild(logo);
             chip.appendChild(el('span', '', s.average.toFixed(1)));
             chip.appendChild(el('small', '', '(' + s.total + ')'));
             function place() {
